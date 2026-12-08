@@ -14,9 +14,6 @@ ALL: init build
 init: update-venv
 
 update-venv:
-ifeq (, $(shell which poetry))
-$(error "No poetry in $(PATH)")
-endif
 	poetry sync --without=deploy
 
 # clean environment
