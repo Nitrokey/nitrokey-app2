@@ -1034,4 +1034,4 @@ pcsc = ["nitrokey"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11,<3.15"
-content-hash = "9a0239e6830987faca37d09a9b5dba0cf6313ed8526cdf38b51b6089808059eb"
+content-hash = "4d08fb2850e4d9a92037f587859d6774f0b6362b3153cea1b9404c2e3c409eee"

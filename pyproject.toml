@@ -14,46 +14,44 @@ readme = "README.md"
 repository = "https://github.com/nitrokey/nitrokey-app2"
 documentation = "https://docs.nitrokey.com/software/nk-app2/"
 requires-python = ">=3.11,<3.15"
-dynamic = [
-  "classifiers",
-  "dependencies",
-]
+dynamic = ["classifiers"]
 packages = [
   {include = "nitrokeyapp"}
+]
+dependencies = [
+  "click >=8, <9",
+  "fido2 >=2, <3",
+  "nitrokey >=0.5, <0.6",
+  "pySide6 >=6.6.0",
+  "pywin32 >=305 ; sys_platform == 'win32'",
+  "usb-monitor >=1.21, <2",
+  "certifi >=2026.10.23",
+]
+
+[project.optional-dependencies]
+pcsc = [
+  "nitrokey[ccid]",
 ]
 
 [project.scripts]
 nitrokey-app2 = "nitrokeyapp.__main__:main"
+
+[dependency-groups]
+dev = [
+  "mypy >=1.18, <1.19",
+  "PySide6-stubs >=6.6.0",
+  "ruff >=0.14, <0.15",
+]
+deploy = [
+  "packaging >=26.2, <27 ; sys_platform == 'win32'",
+  "pyinstaller >=6.18.0, <7",
+]
 
 [tool.poetry]
 classifiers = [
   "Intended Audience :: Developers",
   "Intended Audience :: End Users/Desktop",
 ]
-
-[tool.poetry.dependencies]
-click = "^8"
-fido2 = "^2"
-nitrokey = "^0.5"
-pySide6 = ">=6.6.0"
-pywin32 = { version = ">=305", markers = "sys_platform =='win32'" }
-usb-monitor = "^1.21"
-certifi = "^2026.10.23"
-
-[project.optional-dependencies]
-pcsc = [
-    "nitrokey[ccid]"
-]
-
-
-[tool.poetry.group.dev.dependencies]
-PySide6-stubs = "^6.6.0"
-ruff = "^0.14"
-mypy = ">=1.18,<1.19"
-
-[tool.poetry.group.deploy.dependencies]
-pyinstaller = "^6.18.0"
-packaging = { version = "^26.2", markers = "sys_platform=='win32'" }
 
 [tool.ruff]
 line-length = 100
