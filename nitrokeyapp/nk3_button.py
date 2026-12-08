@@ -10,7 +10,9 @@ FOLDED_WIDTH = 58
 FOLDED_ICON_SIZE = 40
 UNFOLDED_WIDTH = 178
 UNFOLDED_ICON_SIZE = 32
-ICON_SPACING = 6
+ICON_SPACING = 4
+FOLDED_LABEL_LINES = 3
+UNFOLDED_LABEL_LINES = 2
 
 
 class Nk3Button(QtWidgets.QToolButton):
@@ -145,9 +147,9 @@ class Nk3Button(QtWidgets.QToolButton):
         elif not label:
             text = self.data.uuid_prefix if self.folded else self.data.name.replace(": ", "\n")
         elif self.folded:
-            text = self.elide(label)
+            text = "\n".join(self.wrap(label, FOLDED_LABEL_LINES))
         else:
-            text = self.elide(label) + "\n" + self.data.uuid_prefix
+            text = "\n".join(self.wrap(label, UNFOLDED_LABEL_LINES) + [self.data.uuid_prefix])
         # a single "&" would be taken as a keyboard shortcut marker
         self.setText(text.replace("&", "&&"))
 
@@ -157,12 +159,68 @@ class Nk3Button(QtWidgets.QToolButton):
             self.device_tooltip = self.data.name
         self.setToolTip(self.device_tooltip)
 
-    def elide(self, text: str) -> str:
-        # the style sheet sets the font, a horizontal padding of 0.5em and a 1px border
+    def text_width(self) -> int:
         self.ensurePolished()
-        frame = self.fontInfo().pixelSize() + 2
-        if self.folded:
-            width = FOLDED_WIDTH - frame
-        else:
-            width = UNFOLDED_WIDTH - frame - UNFOLDED_ICON_SIZE - ICON_SPACING
-        return self.fontMetrics().elidedText(text, QtCore.Qt.TextElideMode.ElideRight, width)
+        padding = int(self.fontMetrics().height() * 0.5 + 0.5)
+        width = (FOLDED_WIDTH if self.folded else UNFOLDED_WIDTH) - 2 * (padding + 1)
+        if not self.folded:
+            width -= UNFOLDED_ICON_SIZE + ICON_SPACING
+        return width
+
+    def wrap(self, label: str, max_lines: int) -> list[str]:
+        width = self.text_width()
+        lines: list[str] = []
+        rest = label
+        while len(lines) < max_lines - 1 and not self.fits(rest, width):
+            end = self.line_end(rest, width)
+            lines.append(rest[:end].strip())
+            rest = rest[end:].strip()
+        lines.append(self.elide(rest, width))
+        return lines
+
+    def fits(self, text: str, width: int) -> bool:
+        layout = QtGui.QTextLayout(text.replace("&", "&&"), self.font())
+        option = QtGui.QTextOption()
+        option.setWrapMode(QtGui.QTextOption.WrapMode.ManualWrap)
+        option.setTextDirection(self.layoutDirection())
+        layout.setTextOption(option)
+        layout.beginLayout()
+        line = layout.createLine()
+        natural = 0.0
+        if line.isValid():
+            line.setLineWidth(1_000_000)
+            natural = line.naturalTextWidth()
+        layout.endLayout()
+        return natural <= width
+
+    def line_end(self, text: str, width: int) -> int:
+        graphemes = self.boundaries(text, QtCore.QTextBoundaryFinder.BoundaryType.Grapheme)
+        words = self.boundaries(text, QtCore.QTextBoundaryFinder.BoundaryType.Line)
+        for ends in ([end for end in words if end in graphemes], graphemes):
+            fitting = [end for end in ends if end > 0 and self.fits(text[:end].rstrip(), width)]
+            if fitting:
+                return max(fitting)
+        return graphemes[1]
+
+    @staticmethod
+    def boundaries(text: str, kind: QtCore.QTextBoundaryFinder.BoundaryType) -> list[int]:
+        index = {}
+        units = 0
+        for i, char in enumerate(text):
+            index[units] = i
+            units += 2 if ord(char) > 0xFFFF else 1
+        index[units] = len(text)
+
+        finder = QtCore.QTextBoundaryFinder(kind, text)
+        positions = [0]
+        while (position := finder.toNextBoundary()) != -1:
+            positions.append(index[position])
+        return positions
+
+    def elide(self, text: str, width: int) -> str:
+        elided = text
+        limit = width
+        while limit > 0 and not self.fits(elided, width):
+            elided = self.fontMetrics().elidedText(text, QtCore.Qt.TextElideMode.ElideRight, limit)
+            limit -= 1
+        return elided
