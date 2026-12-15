@@ -3,8 +3,9 @@ import shutil
 
 from nitrokey.trussed import Transport
 from nitrokey.trussed.admin_app import InitStatus
-from PySide6.QtCore import QThread, Signal, Slot
-from PySide6.QtWidgets import QFileDialog, QWidget
+from PySide6.QtCore import QThread, QUrl, Signal, Slot
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import QFileDialog, QStyle, QWidget
 
 from nitrokeyapp.common_ui import CommonUi
 from nitrokeyapp.device_data import DeviceData
@@ -18,6 +19,15 @@ from .worker import OverviewWorker
 logger = logging.getLogger(__name__)
 
 
+def _windows_client_available() -> bool:
+    try:
+        from fido2.client.windows import WindowsClient
+
+        return WindowsClient.is_available()
+    except Exception:
+        return False
+
+
 class OverviewTab(QtUtilsMixIn, QWidget):
     # standard UI
     busy_state_changed = Signal(bool)
@@ -25,6 +35,7 @@ class OverviewTab(QtUtilsMixIn, QWidget):
     # worker triggers
     trigger_update = Signal(DeviceData, bool)
     trigger_update_file = Signal(DeviceData, str, bool)
+    trigger_check_authenticity = Signal(DeviceData)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         QWidget.__init__(self, parent)
@@ -40,16 +51,28 @@ class OverviewTab(QtUtilsMixIn, QWidget):
 
         self.trigger_update.connect(self._worker.update_device)
         self.trigger_update_file.connect(self._worker.update_device_file)
+        self.trigger_check_authenticity.connect(self._worker.check_authenticity)
 
         self._worker.device_updated.connect(self.device_updated)
+        self._worker.authenticity_device.connect(self.authenticity_result)
 
         # self.ui === self -> this tricks mypy due to monkey-patching self
         self.ui = self.load_ui("overview_tab.ui", self)
 
         self.is_qubesos = shutil.which("qubesdb-read") is not None
 
+        self.ui.btn_help_authenticity.setIcon(
+            self.ui.style().standardIcon(QStyle.StandardPixmap.SP_MessageBoxQuestion)
+        )
+        self.ui.btn_help_authenticity.clicked.connect(
+            lambda: QDesktopServices.openUrl(
+                QUrl("https://docs.nitrokey.com/nitrokeys/features/fido2/authenticity")
+            )
+        )
+
         self.ui.btn_update_with_file.clicked.connect(self.update_with_file)
         self.ui.btn_update.clicked.connect(self.run_update)
+        self.ui.btn_check_authenticity.clicked.connect(self.check_authenticity)
 
         self.using_ccid = get_transport() == Transport.CCID
 
@@ -77,6 +100,12 @@ class OverviewTab(QtUtilsMixIn, QWidget):
             return
         self.reset()
         self.data = data
+        self.ui.btn_check_authenticity.setStyleSheet("")
+        self.ui.btn_check_authenticity.setText("Check for Authenticity")
+        self.ui.btn_check_authenticity.setToolTip(
+            "Verify the authenticity of the device with attestation certificates"
+        )
+        self.ui.btn_check_authenticity.setEnabled(False)
 
         # catch too old firmware
         if data.is_too_old:
@@ -116,6 +145,18 @@ class OverviewTab(QtUtilsMixIn, QWidget):
                 self.status_error(InitStatus(data.status.init_status))
                 self.ui.status_label.show()
                 self.ui.nk3_status.show()
+
+            self.ui.btn_check_authenticity.setEnabled(True)
+            transport = get_transport()
+            if transport == Transport.CTAPHID:
+                if not self.data.make_cred_uv_not_rqd:
+                    self.ui.btn_check_authenticity.setEnabled(False)
+                    self.ui.btn_check_authenticity.setToolTip(
+                        "Please update firmware or disable always UV to continue"
+                    )
+            elif not _windows_client_available():
+                self.ui.btn_check_authenticity.setEnabled(False)
+                self.ui.btn_check_authenticity.setToolTip("Unable to communicate for FIDO commands")
 
     def set_device_data(
         self, path: str, uuid: str, version: str, variant: str, init_status: str
@@ -203,3 +244,38 @@ class OverviewTab(QtUtilsMixIn, QWidget):
             file = filenames[0]
 
             self.trigger_update_file.emit(self.data, file, self.is_qubesos)
+
+    @Slot()
+    def check_authenticity(self) -> None:
+        assert self.data
+        self.ui.btn_check_authenticity.setEnabled(False)
+        self.trigger_check_authenticity.emit(self.data)
+
+    @Slot(bool, str)
+    def authenticity_result(self, result_val: bool, result_reason: str) -> None:
+        result_button = self.ui.btn_check_authenticity
+        if result_val:
+            result_button.setText("Verified Authentic")
+            result_button.setStyleSheet(
+                "QPushButton {"
+                "background-color: rgba(115, 215, 125, 0.18);"
+                "border: 1px solid rgba(115, 215, 125, 0.5);"
+                "border-radius: 6px; color: rgb(115, 215, 125); font-weight: 600;"
+                "}"
+            )
+            logger.info("Authenticator verified")
+        else:
+            if result_reason:  # This being None means operation cancelled or device busy
+                result_button.setText("Verification Failed")
+                result_button.setStyleSheet(
+                    "QPushButton {"
+                    "background-color: rgba(192, 57, 43, 0.18);"
+                    "border: 1px solid rgba(192, 57, 43, 0.5);"
+                    "border-radius: 6px; color: #ff8070; font-weight: 600;"
+                    "}"
+                )
+                logger.warning("Authenticator verification failed")
+                logger.warning(result_reason)
+
+        result_button.setToolTip(result_reason)
+        result_button.setEnabled(True)

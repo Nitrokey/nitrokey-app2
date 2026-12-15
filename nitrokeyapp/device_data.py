@@ -54,6 +54,7 @@ class DeviceData:
         self._uuid: Uuid | None = None
         self._version: Version | None = None
         self._device = device
+        self.make_cred_uv_not_rqd = False
 
         # None if the device cannot store a label, "" if no label is set
         self.label: str | None = None
@@ -63,6 +64,11 @@ class DeviceData:
             self._uuid = self._device.uuid()
             self._version = self._device.admin.version()
             self.label = read_label(self._device)
+
+            ctaphid_device = self._device.ctaphid_device()
+            if ctaphid_device is not None:
+                ctap2 = Ctap2(ctaphid_device)
+                self.make_cred_uv_not_rqd = ctap2.info.options.get("makeCredUvNotRqd", False)
 
     def __repr__(self) -> str:
         fields = {
