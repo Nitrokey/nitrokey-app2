@@ -19,7 +19,7 @@ jobs:
     if: github.event_name == 'release'
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       - name: Install dependencies
         run: pip install toml-cli
       - name: Check version tag
@@ -34,7 +34,7 @@ jobs:
     container: python:3.11-slim-bookworm
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       - name: Install required packages
         run: |
           apt update
@@ -63,7 +63,7 @@ jobs:
       - name: Build
         run: make build-pyinstaller-onefile
       - name: Upload artifacts
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: nitrokey-app2-onefile
           path: dist/nitrokey-app2
@@ -86,6 +86,6 @@ jobs:
             nitrokey-app2 \
             nitrokey-app2-${{ github.event.release.tag_name }}-x64-linux-binary
       - name: Publish release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: nitrokey-app2-${{ github.event.release.tag_name }}-x64-linux-binary

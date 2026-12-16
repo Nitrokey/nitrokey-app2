@@ -18,7 +18,7 @@ jobs:
     if: github.event_name == 'release'
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       - name: Install required packages
         run: brew install --overwrite python@${{ env.PYTHON_VERSION }}
       - name: Install dependencies
@@ -34,7 +34,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       - name: Install required packages
         run: brew install --overwrite python@${{ env.PYTHON_VERSION }} poetry swig
       - name: Create virtual environment
@@ -70,7 +70,7 @@ jobs:
       - name: Create application archive
         run: tar -c -C dist -f nitrokey-app2-onedir-app.tar nitrokey-app2.app
       - name: Upload artifacts
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: nitrokey-app2-onedir-app-arm64
           path: nitrokey-app2-onedir-app.tar
@@ -80,7 +80,7 @@ jobs:
     needs: [build-onedir, check-version-tag]
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       - name: Download artifact
         uses: actions/download-artifact@v8
         with:
@@ -108,7 +108,7 @@ jobs:
             --package-path app2.pkg \
             nitrokey-app2.pkg
       - name: Upload artifacts
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: nitrokey-app2-pkg-arm64
           path: nitrokey-app2.pkg
@@ -130,6 +130,6 @@ jobs:
             nitrokey-app2.pkg \
             nitrokey-app2-${{ github.event.release.tag_name }}-arm64.pkg
       - name: Publish release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: nitrokey-app2-${{ github.event.release.tag_name }}-arm64.pkg

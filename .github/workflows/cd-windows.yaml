@@ -19,9 +19,9 @@ jobs:
     if: github.event_name == 'release'
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       - name: Set up Python ${{ env.PYTHON_VERSION }}
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Install dependencies
@@ -36,7 +36,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       - name: Install required packages
         run: choco install poetry --source python
       - name: Create virtual environment
@@ -47,7 +47,7 @@ jobs:
         run: |
           poetry run pyinstaller ci-scripts/windows/pyinstaller/nitrokey-app-onedir.spec
       - name: Upload artifacts
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: nitrokey-app2-onedir-unsigned
           path: dist/nitrokey-app2
@@ -79,7 +79,7 @@ jobs:
             -out nitrokey-app2_signed.exe
           mv nitrokey-app2_signed.exe dist/nitrokey-app2/nitrokey-app2.exe
       - name: Upload artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: nitrokey-app2-onedir-signed
           path: dist/nitrokey-app2
@@ -90,7 +90,7 @@ jobs:
     if: github.event_name == 'release'
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       - name: Download artifact
         uses: actions/download-artifact@v8
         with:
@@ -128,7 +128,7 @@ jobs:
             .\Sources.wixobj `
             -o nitrokey-app2.msi
       - name: Upload artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: nitrokey-app2-installer-unsigned
           path: nitrokey-app2.msi
@@ -158,7 +158,7 @@ jobs:
             -in nitrokey-app2_unsigned.msi \
             -out nitrokey-app2.msi
       - name: Upload artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: nitrokey-app2-installer-signed
           path: nitrokey-app2.msi
@@ -180,6 +180,6 @@ jobs:
             nitrokey-app2.msi `
             nitrokey-app2-${{ github.event.release.tag_name }}-x64-windows-installer.msi
       - name: Publish release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: nitrokey-app2-${{ github.event.release.tag_name }}-x64-windows-installer.msi

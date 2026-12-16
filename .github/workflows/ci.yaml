@@ -12,13 +12,25 @@ env:
   POETRY_SPEC: poetry >=2,<3
     
 jobs:
+  verify-lockfile:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: gh extension install github/gh-actions-lock --pin v0.5.1
+      - run: gh actions-lock --verify
   pyproject-lock-file-check:
     name: Check pyproject syntax
     runs-on: ubuntu-latest
     container: python:3.11-slim
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       - name: Install required packages
         run: pip install "${POETRY_SPEC}" toml-cli
       - name: Check pyproject syntax
@@ -35,7 +47,7 @@ jobs:
     container: python:3.11-slim
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       - name: Install required packages
         run: |
           apt update
@@ -51,7 +63,7 @@ jobs:
     container: python:3.11-slim
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       - name: Install required packages
         run: |
           apt update
@@ -67,7 +79,7 @@ jobs:
     container: python:3.11-slim
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       - name: Install required packages
         run: |
           apt update
@@ -83,7 +95,7 @@ jobs:
     container: ghcr.io/flathub/flatpak-builder-lint:latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       - name: Check appstream metadata
         run: |
           flatpak-builder-lint appstream meta/com.nitrokey.nitrokey-app2.metainfo.xml || true
@@ -94,7 +106,7 @@ jobs:
     container: python:3.11-slim
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       - name: Install required packages
         run: |
           apt update
@@ -117,7 +129,7 @@ jobs:
       options: --privileged
     steps:
     - name: Checkout nkapp2 flathub repository
-      uses: actions/checkout@v6
+      uses: actions/checkout@v7
       with:
         repository: flathub/com.nitrokey.nitrokey-app2
         ref: beta
@@ -129,7 +141,7 @@ jobs:
         bash ./update.sh ${{ github.sha }}
         make
     - name: Build the flatpak bundle
-      uses: flatpak/flatpak-github-actions/flatpak-builder@401fe28a8384095fc1531b9d320b292f0ee45adb # v6.7
+      uses: flatpak/flatpak-github-actions/flatpak-builder@v6
       with:
         bundle: nkapp2.flatpak
         manifest-path: flatpak-build/com.nitrokey.nitrokey-app2.yml
