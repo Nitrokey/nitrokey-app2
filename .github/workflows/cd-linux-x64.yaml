@@ -15,11 +15,11 @@ jobs:
   check-version-tag:
     name: Check version tag
     runs-on: ubuntu-latest
-    container: python:3.11-slim
     if: github.event_name == 'release'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
       - name: Install dependencies
         run: pip install toml-cli
       - name: Check version tag
@@ -30,15 +30,14 @@ jobs:
           if [ $PYPROJECT_VERSION == $TAG_VERSION ]; then exit 0; else exit 1; fi
   build-onefile:
     name: Build onefile
-    runs-on: ubuntu-latest
-    container: python:3.11-slim-bookworm
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
       - name: Install required packages
         run: |
-          apt update
-          apt install -y binutils \
+          sudo apt-get update
+          sudo apt-get install -y binutils \
             libglib2.0-dev \
             libgl-dev \
             libegl-dev \
@@ -57,7 +56,9 @@ jobs:
             libpangocairo-1.0-0 \
             libpango1.0-dev \
             make
-          pip install "${POETRY_SPEC}"
+      - uses: actions/setup-python@v7
+      - name: Install poetry
+        run: pip install "${POETRY_SPEC}"
       - name: Create virtual environment
         run: poetry install
       - name: Build
@@ -70,7 +71,6 @@ jobs:
   publish-binary:
     name: Publish binary
     runs-on: ubuntu-latest
-    container: python:3.11-slim-bookworm
     needs: [build-onefile, check-version-tag]
     if: github.event_name == 'release'
     permissions:
