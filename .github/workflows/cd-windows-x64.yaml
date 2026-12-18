@@ -1,4 +1,4 @@
-name: Continuous delivery - Windows
+name: Continuous delivery - Windows (x64)
 
 on:
   pull_request:
@@ -36,8 +36,6 @@ jobs:
         uses: actions/checkout@v7
       - name: Install required packages
         run: choco install poetry --source python
-      - name: Create virtual environment
-        run: poetry install
       - name: Create virtual environment
         run: poetry install --extras pcsc 
       - name: Build onedir
