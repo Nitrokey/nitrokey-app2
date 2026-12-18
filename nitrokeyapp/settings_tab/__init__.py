@@ -410,7 +410,7 @@ class SettingsTab(QtUtilsMixIn, QWidget):
         self.ui.btn_save.hide()
 
         self.ui.warning_label.setText(
-            "**Reset for FIDO 2 is only possible within 10secs after plugging in the device.**"
+            "**Reset for FIDO2 is only possible within 10 secs after plugging in the device.**"
         )
 
         if state == State.FidoReset:
@@ -418,6 +418,7 @@ class SettingsTab(QtUtilsMixIn, QWidget):
             self.ui.warning_label.show()
         elif state == State.PasswordsReset:
             self.trigger_passwords_status.emit(self.data)
+            self.ui.warning_label.hide()
 
         self.ui.headline_label.setText(name)
         self.ui.info_label.setText(desc)
