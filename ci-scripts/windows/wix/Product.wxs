@@ -7,7 +7,8 @@
         Manufacturer="Nitrokey GmbH"
         UpgradeCode="{F928EC81-A9D6-4022-BE9B-EC35EF33444F}">
 
-        <Package InstallerVersion="200" Compressed="yes" InstallScope="perMachine" Platform="x64" />
+        <!-- Platform is set via "candle -arch <x64|arm64>" -->
+        <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" />
     
         <MajorUpgrade DowngradeErrorMessage="A newer version of Nitrokey App 2 is already installed." />
 

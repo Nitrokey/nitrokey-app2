@@ -1,4 +1,4 @@
-name: Continuous delivery - Windows
+name: Continuous delivery - Windows (ARM64)
 
 on:
   pull_request:
@@ -30,14 +30,12 @@ jobs:
           if ($PYPROJECT_VERSION -eq $TAG_VERSION) {exit 0} else {exit 1}
   build-onedir:
     name: Build onedir
-    runs-on: windows-latest
+    runs-on: windows-11-arm
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
       - name: Install required packages
         run: choco install poetry --source python
-      - name: Create virtual environment
-        run: poetry install
       - name: Create virtual environment
         run: poetry install --extras pcsc 
       - name: Build onedir
@@ -113,8 +111,8 @@ jobs:
       - name: Build object files
         run: |
           $Env:Path += ";" + "$Env:WIX" + "bin"
-          candle .\ci-scripts\windows\wix\Product.wxs -o Product.wixobj
-          candle .\Sources.wxs -o .\Sources.wixobj
+          candle -arch arm64 .\ci-scripts\windows\wix\Product.wxs -o Product.wixobj
+          candle -arch arm64 .\Sources.wxs -o .\Sources.wixobj
       - name: Build installer package
         run: |
           $Env:Path += ";" + "$Env:WIX" + "bin"
@@ -175,8 +173,8 @@ jobs:
         run: |
           mv `
             nitrokey-app2.msi `
-            nitrokey-app2-${{ github.event.release.tag_name }}-x64-windows-installer.msi
+            nitrokey-app2-${{ github.event.release.tag_name }}-arm64-windows-installer.msi
       - name: Publish release
         uses: softprops/action-gh-release@v3
         with:
-          files: nitrokey-app2-${{ github.event.release.tag_name }}-x64-windows-installer.msi
+          files: nitrokey-app2-${{ github.event.release.tag_name }}-arm64-windows-installer.msi
