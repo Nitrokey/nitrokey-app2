@@ -4,6 +4,7 @@ from collections.abc import Callable
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from nitrokeyapp.device_data import DeviceData
+from nitrokeyapp.i18n import tr
 from nitrokeyapp.qt_utils_mix_in import QtUtilsMixIn
 
 FOLDED_WIDTH = 58
@@ -116,7 +117,7 @@ class Nk3Button(QtWidgets.QToolButton):
 
     def start_touch(self) -> None:
         self.animation.start()
-        self.setToolTip("touch your Nitrokey 3")
+        self.setToolTip(tr("touch your Nitrokey 3"))
 
     def stop_touch(self) -> None:
         self.animation.stop()

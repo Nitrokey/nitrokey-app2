@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QFileDialog,
     QFormLayout,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -28,6 +29,7 @@ from PySide6.QtWidgets import (
 
 from nitrokeyapp.common_ui import CommonUi
 from nitrokeyapp.device_data import DeviceData
+from nitrokeyapp.i18n import tr
 from nitrokeyapp.qt_utils_mix_in import QtUtilsMixIn
 from nitrokeyapp.worker import Worker
 
@@ -42,13 +44,18 @@ from .worker import SecretsWorker
 
 logger = logging.getLogger(__name__)
 
-ALGORITHM_TOOLTIPS = {
-    "Password only": "Stores only username, password and comment",
-    "TOTP": "Code that changes every 30 seconds, the usual website 2FA",
-    "HOTP": "Code that changes on each use, only if the service asks for HOTP",
-    "HMAC": "Challenge-response for tools like KeePassXC, needs a 32-character Base32 secret",
-    "REVERSE_HOTP": "The Nitrokey verifies the code instead of generating it",
-}
+
+def algorithm_tooltips() -> dict[str, str]:
+    return {
+        "Password only": tr("Stores only username, password and comment"),
+        "TOTP": tr("Code that changes every 30 seconds, the usual website 2FA"),
+        "HOTP": tr("Code that changes on each use, only if the service asks for HOTP"),
+        "HMAC": tr(
+            "Challenge-response for tools like KeePassXC, needs a 32-character Base32 "
+            "secret"
+        ),
+        "REVERSE_HOTP": tr("The Nitrokey verifies the code instead of generating it"),
+    }
 
 
 class PasswordGenRow(QWidget):
@@ -195,6 +202,7 @@ class SecretsTab(QtUtilsMixIn, QWidget):
 
         # self.ui === self -> this tricks mypy due to monkey-patching self
         self.ui = self.load_ui("secrets_tab.ui", self)
+        self.setup_algorithm_selector()
 
         icon_copy = self.get_qicon("content_copy.svg")
         self.icon_copy = icon_copy
@@ -219,7 +227,7 @@ class SecretsTab(QtUtilsMixIn, QWidget):
 
         self.action_password_generate = self.ui.password.addAction(icon_generate, loc)
         self.action_password_generate.triggered.connect(self.act_toggle_password_gen)
-        self.action_password_generate.setToolTip("Generate random password")
+        self.action_password_generate.setToolTip(tr("Generate random password"))
 
         self._pw_gen_widget = self._create_password_gen_widget()
         self._pw_gen_widget.hide()
@@ -310,7 +318,7 @@ class SecretsTab(QtUtilsMixIn, QWidget):
 
     @property
     def title(self) -> str:
-        return "Passwords"
+        return tr("Passwords")
 
     @property
     def widget(self) -> QWidget:
@@ -411,7 +419,7 @@ class SecretsTab(QtUtilsMixIn, QWidget):
     @Slot(OtpData)
     def otp_generated(self, data: OtpData) -> None:
         self.ui.otp.setText(data.otp)
-        self.common_ui.info.info.emit("Secret is generated")
+        self.common_ui.info.info.emit(tr("Secret is generated"))
 
         if data.validity:
             start, end = data.validity
@@ -429,12 +437,12 @@ class SecretsTab(QtUtilsMixIn, QWidget):
     def backup_credentials(self) -> None:
         if not self.data:
             return
-        self._open_export_import(ExportImportAction.EXPORT, "Export passwords")
+        self._open_export_import(ExportImportAction.EXPORT, tr("Export passwords"))
 
     @Slot(str)
     def save_credential_backup(self, credential_list_formatted: str) -> None:
         path, _ = QFileDialog.getSaveFileName(
-            self, "Export Passwords", "credential_export.json", "JSON Files (*.json)"
+            self, tr("Export Passwords"), "credential_export.json", tr("JSON Files (*.json)")
         )
         if path:
             with open(path, "w") as f:
@@ -444,12 +452,16 @@ class SecretsTab(QtUtilsMixIn, QWidget):
     def restore_credentials(self) -> None:
         if not self.data:
             return
-        path, _ = QFileDialog.getOpenFileName(self, "Import Passwords", "", "JSON Files (*.json)")
+        path, _ = QFileDialog.getOpenFileName(
+            self, tr("Import Passwords"), "", tr("JSON Files (*.json)")
+        )
         if not path:
             return
         with open(path, "r") as f:
             self.backup_content = f.read()
-        self._open_export_import(ExportImportAction.IMPORT, f"Import passwords from {path}")
+        self._open_export_import(
+            ExportImportAction.IMPORT, tr("Import passwords from {path}").format(path=path)
+        )
 
     @Slot()
     def on_credential_restored(self) -> None:
@@ -572,7 +584,7 @@ class SecretsTab(QtUtilsMixIn, QWidget):
             self.ui.otp.show()
             self.ui.otp.setReadOnly(True)
             self.ui.algorithm.setText(str(credential.otp or credential.other) + ":")
-            self.ui.otp.setPlaceholderText("<hidden>")
+            self.ui.otp.setPlaceholderText(tr("<hidden>"))
 
             if credential.otp:
                 self.action_otp_copy.setVisible(True)
@@ -661,7 +673,7 @@ class SecretsTab(QtUtilsMixIn, QWidget):
         if credential.otp or credential.other:
             self.ui.otp.setReadOnly(True)
 
-            self.ui.select_algorithm.setCurrentText(str(credential.otp or credential.other))
+            self.select_algorithm(str(credential.otp or credential.other))
             self.ui.select_algorithm.setEnabled(False)
             self.action_hmac_gen.setVisible(False)
 
@@ -669,23 +681,23 @@ class SecretsTab(QtUtilsMixIn, QWidget):
             self.action_otp_gen.setVisible(False)
             if credential.otp:
                 self.action_otp_edit.setVisible(True)
-                self.ui.otp.setPlaceholderText("<hidden - click to edit>")
+                self.ui.otp.setPlaceholderText(tr("<hidden - click to edit>"))
             else:
                 self.ui.algorithm_show.show()
                 self.ui.algorithm_edit.hide()
                 self.ui.algorithm.setText(str(credential.otp or credential.other) + ":")
                 self.ui.algorithm.setToolTip(
-                    ALGORITHM_TOOLTIPS.get(str(credential.otp or credential.other), "")
+                    algorithm_tooltips().get(str(credential.otp or credential.other), "")
                 )
                 self.action_otp_edit.setVisible(False)
-                self.ui.otp.setPlaceholderText("<cannot edit>")
+                self.ui.otp.setPlaceholderText(tr("<cannot edit>"))
 
         # no otp there, just offer it as in add
         else:
             self.ui.otp.clear()
             self.ui.otp.setReadOnly(False)
-            self.ui.otp.setPlaceholderText("<empty>")
-            self.ui.select_algorithm.setCurrentText("Password only")
+            self.ui.otp.setPlaceholderText(tr("<empty>"))
+            self.select_algorithm("Password only")
             self.ui.select_algorithm.setEnabled(True)
 
         self.check_credential()
@@ -701,7 +713,7 @@ class SecretsTab(QtUtilsMixIn, QWidget):
 
         self.ui.otp.setReadOnly(False)
         self.ui.select_algorithm.setEnabled(True)
-        self.ui.otp.setPlaceholderText("<empty>")
+        self.ui.otp.setPlaceholderText(tr("<empty>"))
         self.ui.otp.clear()
 
         self.check_credential()
@@ -742,7 +754,7 @@ class SecretsTab(QtUtilsMixIn, QWidget):
         self.ui.name.clear()
 
         self.ui.otp.clear()
-        self.ui.otp.setPlaceholderText("<empty>")
+        self.ui.otp.setPlaceholderText(tr("<empty>"))
         self.ui.username.clear()
         self.ui.password.clear()
         self.ui.comment.clear()
@@ -765,14 +777,14 @@ class SecretsTab(QtUtilsMixIn, QWidget):
 
         self.ui.algorithm_tab.show()
         self.ui.select_algorithm.setMaxCount(4)
-        self.ui.select_algorithm.addItem("HMAC")
+        self.ui.select_algorithm.addItem("HMAC", "HMAC")
         self.update_algorithm_tooltips()
         self.ui.algorithm_tab.setCurrentIndex(0)
         self.ui.algorithm_edit.show()
         self.ui.algorithm_show.hide()
 
         self.ui.select_algorithm.show()
-        self.ui.select_algorithm.setCurrentText("Password only")
+        self.select_algorithm("Password only")
         self.ui.select_algorithm.setEnabled(True)
         self.action_hmac_gen.setVisible(False)
 
@@ -783,6 +795,22 @@ class SecretsTab(QtUtilsMixIn, QWidget):
 
         self.check_credential()
 
+    def setup_algorithm_selector(self) -> None:
+        combo = self.ui.select_algorithm
+        # The designer entries are stable identifiers, not translated input.
+        # Store them separately from the visible label.
+        for index in range(combo.count()):
+            identifier = combo.itemText(index)
+            combo.setItemData(index, identifier)
+            if identifier == "Password only":
+                combo.setItemText(index, tr("Password only"))
+
+    def select_algorithm(self, identifier: str) -> None:
+        combo = self.ui.select_algorithm
+        index = combo.findData(identifier)
+        if index >= 0:
+            combo.setCurrentIndex(index)
+
     def update_algorithm_tooltips(self) -> None:
         """(Re)apply the descriptions of the credential-kind selector.
 
@@ -792,12 +820,13 @@ class SecretsTab(QtUtilsMixIn, QWidget):
         set again each time.
         """
         combo = self.ui.select_algorithm
+        tooltips = algorithm_tooltips()
         for idx in range(combo.count()):
-            tooltip = ALGORITHM_TOOLTIPS.get(combo.itemText(idx))
+            tooltip = tooltips.get(combo.itemData(idx))
             if tooltip:
                 combo.setItemData(idx, tooltip, Qt.ItemDataRole.ToolTipRole)
 
-        combo.setToolTip(ALGORITHM_TOOLTIPS.get(combo.currentText(), ""))
+        combo.setToolTip(tooltips.get(combo.currentData(), ""))
 
     @Slot()
     def check_credential(self) -> None:
@@ -806,7 +835,7 @@ class SecretsTab(QtUtilsMixIn, QWidget):
 
         self.common_ui.info.info.emit("")
 
-        tool_Tip = "Credential cannot be saved:"
+        tool_Tip = tr("Credential cannot be saved:")
         can_save = True
         check_secret = self.ui.otp.text().replace(" ", "").replace("-", "")
 
@@ -815,7 +844,7 @@ class SecretsTab(QtUtilsMixIn, QWidget):
         password_len = len(str.encode(self.ui.password.text()))
         comment_len = len(str.encode(self.ui.comment.text()))
 
-        algo = self.ui.select_algorithm.currentText()
+        algo = self.ui.select_algorithm.currentData()
 
         if len(self.ui.uri.text()) > 9:
             can_save = True
@@ -823,85 +852,85 @@ class SecretsTab(QtUtilsMixIn, QWidget):
             if len(self.ui.name.text()) < 3:
                 can_save = False
             if len(self.ui.name.text()) == 0:
-                self.common_ui.info.info.emit("Enter a Credential Name")
-                tool_Tip = tool_Tip + "\n- Enter a Credential Name"
+                self.common_ui.info.info.emit(tr("Enter a Credential Name"))
+                tool_Tip = tool_Tip + tr("\n- Enter a Credential Name")
             if len(self.ui.name.text()) >= 1 and len(self.ui.name.text()) < 3:
-                self.common_ui.info.info.emit("Credential Name is too short")
-                tool_Tip = tool_Tip + "\n- Credential Name is too short"
+                self.common_ui.info.info.emit(tr("Credential Name is too short"))
+                tool_Tip = tool_Tip + tr("\n- Credential Name is too short")
             if name_len >= 128:
                 can_save = False
-                self.common_ui.info.info.emit("Credential Name is too long")
-                tool_Tip = tool_Tip + "\n- Credential Name is too long"
+                self.common_ui.info.info.emit(tr("Credential Name is too long"))
+                tool_Tip = tool_Tip + tr("\n- Credential Name is too long")
 
             if username_len >= 128:
                 can_save = False
-                self.common_ui.info.info.emit("Username is too long")
-                tool_Tip = tool_Tip + "\n- Username is too long"
+                self.common_ui.info.info.emit(tr("Username is too long"))
+                tool_Tip = tool_Tip + tr("\n- Username is too long")
 
             if password_len >= 128:
                 can_save = False
-                self.common_ui.info.info.emit("Password is too long")
-                tool_Tip = tool_Tip + "\n- Password is too long"
+                self.common_ui.info.info.emit(tr("Password is too long"))
+                tool_Tip = tool_Tip + tr("\n- Password is too long")
 
             if comment_len >= 128:
                 can_save = False
-                self.common_ui.info.info.emit("Comment is too long")
-                tool_Tip = tool_Tip + "\n- Comment is too long"
+                self.common_ui.info.info.emit(tr("Comment is too long"))
+                tool_Tip = tool_Tip + tr("\n- Comment is too long")
 
         if self.ui.select_algorithm.isEnabled():
             if algo == "Password only":
                 self.ui.otp.setReadOnly(True)
-                self.ui.otp.setPlaceholderText("OTP not configured")
+                self.ui.otp.setPlaceholderText(tr("OTP not configured"))
                 self.hide_hmac_view()
             else:
                 self.ui.otp.setReadOnly(False)
-                self.ui.otp.setPlaceholderText("<empty>")
+                self.ui.otp.setPlaceholderText(tr("<empty>"))
 
                 if algo == "HMAC":
                     self.show_hmac_view()
                     if len(check_secret) != 32:
                         can_save = False
-                        self.common_ui.info.info.emit("The HMAC-Secret is not 32 chars long")
-                        tool_Tip = tool_Tip + "\n- The HMAC-Secret is not 32 chars long"
+                        self.common_ui.info.info.emit(tr("The HMAC-Secret is not 32 chars long"))
+                        tool_Tip = tool_Tip + tr("\n- The HMAC-Secret is not 32 chars long")
                 else:
                     self.hide_hmac_view()
 
                 if algo != "None" and len(check_secret) != len(check_secret.encode()):
                     can_save = False
-                    self.common_ui.info.info.emit("Invalid character in Secret")
-                    tool_Tip = tool_Tip + "\n- Invalid character in Secret"
+                    self.common_ui.info.info.emit(tr("Invalid character in Secret"))
+                    tool_Tip = tool_Tip + tr("\n- Invalid character in Secret")
                 elif not is_base32(check_secret) and len(check_secret) > 1:
                     can_save = False
-                    self.common_ui.info.info.emit("Secret is not in Base32")
-                    tool_Tip = tool_Tip + "\n- Secret is not in Base32"
+                    self.common_ui.info.info.emit(tr("Secret is not in Base32"))
+                    tool_Tip = tool_Tip + tr("\n- Secret is not in Base32")
 
             if algo != "Password only" and len(check_secret) != len(check_secret.encode()):
                 can_save = False
-                self.common_ui.info.info.emit("Invalid character in Secret")
-                tool_Tip = tool_Tip + "\n- Invalid character in Secret"
+                self.common_ui.info.info.emit(tr("Invalid character in Secret"))
+                tool_Tip = tool_Tip + tr("\n- Invalid character in Secret")
             elif not is_base32(check_secret) and len(check_secret) > 1:
                 can_save = False
-                self.common_ui.info.info.emit("Secret is not valid Base32")
-                tool_Tip = tool_Tip + "\n- Secret is not valid Base32"
+                self.common_ui.info.info.emit(tr("Secret is not valid Base32"))
+                tool_Tip = tool_Tip + tr("\n- Secret is not valid Base32")
 
             if algo != "Password only" and len(check_secret) < 1:
                 can_save = False
-                self.common_ui.info.info.emit("Enter a Secret")
-                tool_Tip = tool_Tip + "\n- Enter a Secret"
+                self.common_ui.info.info.emit(tr("Enter a Secret"))
+                tool_Tip = tool_Tip + tr("\n- Enter a Secret")
 
         if generation != self._check_generation:
             return
 
         self.ui.btn_save.setEnabled(can_save)
         if can_save:
-            tool_Tip = "Credential Save"
+            tool_Tip = tr("Credential Save")
 
         self.ui.btn_save.setToolTip(tool_Tip)
 
     def act_copy_line_edit(self, obj: QLineEdit) -> None:
         copied_text = obj.text()
         self.clipboard.setText(copied_text)
-        self.common_ui.info.info.emit("contents copied to clipboard")
+        self.common_ui.info.info.emit(tr("contents copied to clipboard"))
         self.line2copy_action[obj].setIcon(self.get_qicon("done.svg"))
         QTimer.singleShot(
             5000, lambda: self.line2copy_action[obj].setIcon(self.get_qicon("content_copy.svg"))
@@ -955,6 +984,7 @@ class SecretsTab(QtUtilsMixIn, QWidget):
         self.ui.btn_refresh.setIcon(self.get_qicon("refresh.svg"))
         self.ui.btn_backup.setIcon(self.get_qicon("export.svg"))
         self.ui.btn_restore.setIcon(self.get_qicon("import.svg"))
+        self.update_password_action_sizes()
 
         icon_copy = self.get_qicon("content_copy.svg")
         self.action_username_copy.setIcon(icon_copy)
@@ -966,6 +996,22 @@ class SecretsTab(QtUtilsMixIn, QWidget):
 
         shown = self.ui.password.echoMode() == QLineEdit.Normal  # type: ignore [attr-defined]
         self.set_password_show(shown)
+
+    def update_password_action_sizes(self) -> None:
+        """Reserve the same width for both columns, including translated labels."""
+        buttons = (
+            self.ui.btn_refresh,
+            self.ui.btn_add,
+            self.ui.btn_backup,
+            self.ui.btn_restore,
+        )
+        for button in buttons:
+            button.ensurePolished()
+        width = max(button.sizeHint().width() for button in buttons)
+        grid = self.ui.findChild(QGridLayout, "password_action_grid")
+        assert grid is not None
+        for column in range(2):
+            grid.setColumnMinimumWidth(column, width)
 
     def act_password_show(self) -> None:
         self.set_password_show(self.ui.password.echoMode() == QLineEdit.Password)  # type: ignore [attr-defined]
@@ -988,7 +1034,7 @@ class SecretsTab(QtUtilsMixIn, QWidget):
             alphabet += "!#$%&()*+,-.:;<=>?@[]^_{|}~"
         if not alphabet:
             self.common_ui.info.info.emit(
-                "Select at least one character group to generate a password"
+                tr("Select at least one character group to generate a password")
             )
             return
         password = "".join(choice(alphabet) for _ in range(self._pw_gen_length.value()))
@@ -1010,11 +1056,11 @@ class SecretsTab(QtUtilsMixIn, QWidget):
             widget.setMinimumWidth(width)
 
     def _create_password_gen_widget(self) -> QWidget:
-        self._pw_gen_letters = QCheckBox("Letters")
+        self._pw_gen_letters = QCheckBox(tr("Letters"))
         self._pw_gen_letters.setChecked(True)
-        self._pw_gen_digits = QCheckBox("Digits")
+        self._pw_gen_digits = QCheckBox(tr("Digits"))
         self._pw_gen_digits.setChecked(True)
-        self._pw_gen_punctuation = QCheckBox("Symbols")
+        self._pw_gen_punctuation = QCheckBox(tr("Symbols"))
         self._pw_gen_punctuation.setChecked(True)
 
         self._pw_gen_length = QSpinBox()
@@ -1032,7 +1078,7 @@ class SecretsTab(QtUtilsMixIn, QWidget):
         length_group.setStyleSheet("QWidget#pw_gen_length_group { background: transparent; }")
         length_layout = QHBoxLayout(length_group)
         length_layout.setContentsMargins(0, 0, 0, 0)
-        length_layout.addWidget(QLabel("Length:"))
+        length_layout.addWidget(QLabel(tr("Length:")))
         length_layout.addWidget(self._pw_gen_length)
 
         return PasswordGenRow(
@@ -1109,7 +1155,7 @@ class SecretsTab(QtUtilsMixIn, QWidget):
         self.otp_timer.stop()
         self.ui.otp_timeout_progress.hide()
         self.ui.otp.clear()
-        self.ui.otp.setPlaceholderText("<hidden>")
+        self.ui.otp.setPlaceholderText(tr("<hidden>"))
 
     @Slot()
     def update_otp_timeout(self) -> None:
@@ -1154,10 +1200,10 @@ class SecretsTab(QtUtilsMixIn, QWidget):
 
         msg_box = QMessageBox(self)
         msg_box.setIcon(QMessageBox.Icon.Warning)
-        msg_box.setWindowTitle("Delete Credential")
-        msg_box.setText(f"Delete '{credential.name}' from the device?")
-        msg_box.setInformativeText("This action cannot be undone.")
-        delete_btn = msg_box.addButton("Delete", QMessageBox.ButtonRole.DestructiveRole)
+        msg_box.setWindowTitle(tr("Delete Credential"))
+        msg_box.setText(tr("Delete '{name}' from the device?").format(name=credential.name))
+        msg_box.setInformativeText(tr("This action cannot be undone."))
+        delete_btn = msg_box.addButton(tr("Delete"), QMessageBox.ButtonRole.DestructiveRole)
         msg_box.addButton(QMessageBox.StandardButton.Cancel)
         msg_box.setDefaultButton(QMessageBox.StandardButton.Cancel)
         msg_box.exec()
@@ -1173,7 +1219,7 @@ class SecretsTab(QtUtilsMixIn, QWidget):
         comment = self.ui.comment.text()
         user_presence = self.ui.is_touch_protected.isChecked()
         pin_protected = self.ui.is_pin_protected.isChecked()
-        kind_str = self.ui.select_algorithm.currentText()
+        kind_str = self.ui.select_algorithm.currentData()
         uri = self.ui.uri.text()
 
         if len(name) < 3:
@@ -1203,7 +1249,7 @@ class SecretsTab(QtUtilsMixIn, QWidget):
             touch_required=user_presence,
             uri=uri,
             new_secret=self.ui.select_algorithm.isEnabled()
-            and self.ui.select_algorithm.currentText() != "Password only",
+            and self.ui.select_algorithm.currentData() != "Password only",
         )
 
         if self.active_credential is None:
@@ -1230,34 +1276,34 @@ class SecretsTab(QtUtilsMixIn, QWidget):
 
     def _open_export_import(self, action: ExportImportAction, title: str) -> None:
         ui = open_export_import_ui(action, title, self.icon_copy, self)
-        ui.update_status("Idle")
+        ui.update_status(tr("Idle"))
 
         self._worker.passphrase_ready.connect(ui.update_passphrase)
         self._worker.backup_progress.connect(ui.update_fields)
         self._worker.restore_progress.connect(ui.update_fields)
-        self._worker.credential_bkp.connect(lambda _: ui.update_status("Export complete"))
-        self._worker.credential_restore.connect(lambda: ui.update_status("Import complete"))
+        self._worker.credential_bkp.connect(lambda _: ui.update_status(tr("Export complete")))
+        self._worker.credential_restore.connect(lambda: ui.update_status(tr("Import complete")))
 
         def on_begin(cleartext: bool, passphrase: str, action_name: ExportImportAction) -> None:
             if action_name == ExportImportAction.EXPORT:
-                ui.update_status("Working... Press your Nitrokey if it blinks.")
+                ui.update_status(tr("Working... Press your Nitrokey if it blinks."))
                 self.trigger_backup_credential.emit(self.data, True, cleartext)
             else:
                 try:
                     tempdata = json.loads(self.backup_content)
                     process_restore = True
                     if "EncryptedCXF" in tempdata and not passphrase:
-                        ui.update_status("The file is encrypted. Please enter the passphrase.")
+                        ui.update_status(tr("The file is encrypted. Please enter the passphrase."))
                         process_restore = False
                     elif "EncryptedCXF" not in tempdata and passphrase:
-                        ui.update_status("The file is not encrypted. Ignoring passphrase.")
+                        ui.update_status(tr("The file is not encrypted. Ignoring passphrase."))
                         passphrase = ""
                     if process_restore:
-                        ui.update_status("Working... Press your Nitrokey if it blinks.")
+                        ui.update_status(tr("Working... Press your Nitrokey if it blinks."))
                         self.trigger_restore_credential.emit(
                             self.data, self.backup_content, passphrase
                         )
                 except json.JSONDecodeError as e:
-                    ui.update_status(f"Invalid import file {e}")
+                    ui.update_status(tr("Invalid import file {e}").format(e=e))
 
         ui.begin(on_begin)

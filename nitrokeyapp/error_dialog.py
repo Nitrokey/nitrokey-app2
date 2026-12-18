@@ -4,6 +4,7 @@ from types import TracebackType
 from PySide6.QtCore import Slot
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QPushButton, QWidget
 
+from nitrokeyapp.i18n import tr
 from nitrokeyapp.logger import save_log
 from nitrokeyapp.qt_utils_mix_in import QtUtilsMixIn
 
@@ -18,7 +19,7 @@ class ErrorDialog(QtUtilsMixIn, QDialog):
         # self.ui === self -> this tricks mypy due to monkey-patching self
         self.ui = self.load_ui("error_dialog.ui", self)
 
-        self.button_save_log = QPushButton("Save Log File", self)
+        self.button_save_log = QPushButton(tr("Save Log File"), self)
         self.button_save_log.pressed.connect(self.save_log)
 
         self.ui.buttonBox.addButton(self.button_save_log, QDialogButtonBox.ButtonRole.ActionRole)

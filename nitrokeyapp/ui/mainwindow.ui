@@ -6,8 +6,8 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>850</width>
-    <height>550</height>
+    <width>1020</width>
+    <height>660</height>
    </rect>
   </property>
   <property name="sizePolicy">
@@ -26,7 +26,7 @@
    <enum>Qt::ContextMenuPolicy::DefaultContextMenu</enum>
   </property>
   <property name="windowTitle">
-   <string>Nitrokey App</string>
+   <string notr="true">Nitrokey App</string>
   </property>
   <property name="autoFillBackground">
    <bool>false</bool>
@@ -81,9 +81,6 @@
        <number>0</number>
       </property>
       <layout class="QHBoxLayout" name="horizontalLayout_9">
-       <property name="sizeConstraint">
-        <enum>QLayout::SizeConstraint::SetMaximumSize</enum>
-       </property>
        <property name="leftMargin">
         <number>9</number>
        </property>
@@ -94,7 +91,7 @@
         <number>6</number>
        </property>
        <item>
-        <layout class="QHBoxLayout" name="__horzontal_layout">
+        <layout class="QHBoxLayout" name="__horzontal_layout" stretch="0,1,0,0">
          <item>
           <widget class="QLabel" name="status_icon">
            <property name="sizePolicy">
@@ -126,7 +123,7 @@
          <item>
           <widget class="QLabel" name="status">
            <property name="sizePolicy">
-            <sizepolicy hsizetype="Fixed" vsizetype="Preferred">
+            <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
              <horstretch>0</horstretch>
              <verstretch>0</verstretch>
             </sizepolicy>
@@ -137,28 +134,24 @@
             </font>
            </property>
            <property name="text">
-            <string>Test Text</string>
+            <string/>
+           </property>
+           <property name="wordWrap">
+            <bool>true</bool>
            </property>
           </widget>
          </item>
          <item>
-          <spacer name="__spacer">
-           <property name="orientation">
-            <enum>Qt::Orientation::Horizontal</enum>
-           </property>
-           <property name="sizeType">
-            <enum>QSizePolicy::Policy::Expanding</enum>
-           </property>
-           <property name="sizeHint" stdset="0">
-            <size>
-             <width>0</width>
-             <height>0</height>
-            </size>
-           </property>
-          </spacer>
-         </item>
-         <item>
           <widget class="QLabel" name="device_info">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
+           <property name="alignment">
+            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter</set>
+           </property>
            <property name="font">
             <font>
              <pointsize>11</pointsize>
@@ -166,7 +159,7 @@
             </font>
            </property>
            <property name="text">
-            <string>TextLabel</string>
+            <string notr="true">TextLabel</string>
            </property>
           </widget>
          </item>

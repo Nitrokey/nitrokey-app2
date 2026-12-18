@@ -16,6 +16,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from nitrokeyapp.i18n import tr
+
 
 class ExportImportAction(str, Enum):
     EXPORT = "export"
@@ -29,30 +31,33 @@ class ExportImportUi(QDialog):
         super().__init__(parent)
 
         self.name = name
-        self.setWindowTitle(name.capitalize())
+        self.setWindowTitle(tr("Export") if name == ExportImportAction.EXPORT else tr("Import"))
 
-        self.action_edit = QLabel(f"Action: {title}")
+        self.action_edit = QLabel(tr("Action: {title}").format(title=title))
 
         action_layout = QHBoxLayout()
         action_layout.addWidget(self.action_edit)
 
-        self.cleartext_checkbox = QCheckBox("Cleartext")
+        self.cleartext_checkbox = QCheckBox(tr("Cleartext"))
         self.cleartext_checkbox.setToolTip(
-            "This option disables encryption of the exported file and is discouraged. Only use for interoperability with other password managers."
+            tr(
+                "This option disables encryption of the exported file and is discouraged. "
+                "Only use for interoperability with other password managers."
+            )
         )
         self.cleartext_checkbox.setVisible(name == ExportImportAction.EXPORT)
 
         self.passphrase_edit = QLineEdit()
         self.passphrase_edit.setToolTip(
-            "Passphrase is automatically created during an encrypted export."
+            tr("Passphrase is automatically created during an encrypted export.")
         )
         self.passphrase_edit.setReadOnly(name == ExportImportAction.EXPORT)
 
         self.copy_passphrase_button = QToolButton()
         self.copy_passphrase_button.setIcon(icon)
-        self.copy_passphrase_button.setToolTip("Copy passphrase")
+        self.copy_passphrase_button.setToolTip(tr("Copy passphrase"))
 
-        self.begin_button = QPushButton("Begin")
+        self.begin_button = QPushButton(tr("Begin"))
 
         passphrase_layout = QHBoxLayout()
         passphrase_layout.setContentsMargins(0, 0, 0, 0)
@@ -63,7 +68,7 @@ class ExportImportUi(QDialog):
         middle_layout = QHBoxLayout()
         middle_layout.addWidget(self.cleartext_checkbox)
         middle_layout.addStretch(1)
-        middle_layout.addWidget(QLabel("Passphrase"))
+        middle_layout.addWidget(QLabel(tr("Passphrase")))
         middle_layout.addLayout(passphrase_layout, 1)
         middle_layout.addWidget(self.begin_button)
 
@@ -74,22 +79,30 @@ class ExportImportUi(QDialog):
         self.skipped_list = QListWidget()
 
         self.failed_name = (
-            "Not passwords" if name == ExportImportAction.EXPORT else "Already exists"
+            tr("Not passwords") if name == ExportImportAction.EXPORT else tr("Already exists")
         )
 
-        self.successful_label = QLabel("Successful (0)")
-        self.successful_label.setToolTip("Operation on these credentials completed successfully")
+        self.successful_label = QLabel(tr("Successful (0)"))
+        self.successful_label.setToolTip(
+            tr("Operation on these credentials completed successfully")
+        )
 
         self.failed_label = QLabel(f"{self.failed_name} (0)")
         self.failed_label.setToolTip(
-            "Credentials without a password (for example OTP only) are skipped during the export as they cannot be extracted from the device."
+            tr(
+                "Credentials without a password (for example OTP only) are skipped during "
+                "the export as they cannot be extracted from the device."
+            )
             if name == ExportImportAction.EXPORT
-            else "Credentials not imported because a credential with same label already exists on the device"
+            else tr(
+                "Credentials not imported because a credential with same label already "
+                "exists on the device"
+            )
         )
 
-        self.skipped_label = QLabel("Skipped (0)")
+        self.skipped_label = QLabel(tr("Skipped (0)"))
         self.skipped_label.setToolTip(
-            "Credentials are skipped if they are PIN protected but PIN is not supplied."
+            tr("Credentials are skipped if they are PIN protected but PIN is not supplied.")
         )
 
         lists_layout = QHBoxLayout()
@@ -107,7 +120,7 @@ class ExportImportUi(QDialog):
         # self.status_edit.setReadOnly(True)
 
         status_layout = QHBoxLayout()
-        status_layout.addWidget(QLabel("Status"))
+        status_layout.addWidget(QLabel(tr("Status")))
         status_layout.addWidget(self.status_edit)
 
         layout = QVBoxLayout()
@@ -123,9 +136,9 @@ class ExportImportUi(QDialog):
     def copy_passphrase(self) -> None:
         if self.passphrase_edit.text() != "":
             QGuiApplication.clipboard().setText(self.passphrase_edit.text())
-            self.update_status("Passphrase copied!")
+            self.update_status(tr("Passphrase copied!"))
         else:
-            self.update_status("Nothing to copy!")
+            self.update_status(tr("Nothing to copy!"))
 
     def update_fields(
         self, success_list: List[bytes], failed_list: List[bytes], skipped_list: List[bytes]
@@ -143,9 +156,9 @@ class ExportImportUi(QDialog):
         for item in skipped_list:
             self.skipped_list.addItem(item.decode("utf-8", errors="ignore"))
 
-        self.successful_label.setText(f"Successful ({len(success_list)})")
+        self.successful_label.setText(tr("Successful ({count})").format(count=len(success_list)))
         self.failed_label.setText(f"{self.failed_name} ({len(failed_list)})")
-        self.skipped_label.setText(f"Skipped ({len(skipped_list)})")
+        self.skipped_label.setText(tr("Skipped ({count})").format(count=len(skipped_list)))
 
     def update_status(self, status: str) -> None:
         self.status_edit.showMessage(status)

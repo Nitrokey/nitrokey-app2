@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QFileDialog, QStyle, QWidget
 
 from nitrokeyapp.common_ui import CommonUi
 from nitrokeyapp.device_data import DeviceData
+from nitrokeyapp.i18n import tr
 from nitrokeyapp.qt_utils_mix_in import QtUtilsMixIn
 from nitrokeyapp.update import UpdateResult, UpdateStatus
 from nitrokeyapp.utils import get_transport
@@ -80,7 +81,7 @@ class OverviewTab(QtUtilsMixIn, QWidget):
 
     @property
     def title(self) -> str:
-        return "Overview"
+        return tr("Overview")
 
     @property
     def widget(self) -> QWidget:
@@ -101,21 +102,25 @@ class OverviewTab(QtUtilsMixIn, QWidget):
         self.reset()
         self.data = data
         self.ui.btn_check_authenticity.setStyleSheet("")
-        self.ui.btn_check_authenticity.setText("Check for Authenticity")
+        self.ui.btn_check_authenticity.setText(tr("Check for Authenticity"))
         self.ui.btn_check_authenticity.setToolTip(
-            "Verify the authenticity of the device with attestation certificates"
+            tr("Verify the authenticity of the device with attestation certificates")
         )
         self.ui.btn_check_authenticity.setEnabled(False)
 
         # catch too old firmware
         if data.is_too_old:
             self.set_device_data(
-                str(data.path), "n/a", "n/a", "Update Your Nitrokey 3 for full functionality", "n/a"
+                str(data.path),
+                "n/a",
+                "n/a",
+                tr("Update Your Nitrokey 3 for full functionality"),
+                "n/a",
             )
             self.ui.status_label.hide()
             self.ui.nk3_status.hide()
             self.ui.more_info.hide()
-            self.ui.nk3_label.setText("Nitrokey 3 (old firmware)")
+            self.ui.nk3_label.setText(tr("Nitrokey 3 (old firmware)"))
             self.status_error(InitStatus(0))
             return
 
@@ -124,7 +129,7 @@ class OverviewTab(QtUtilsMixIn, QWidget):
             self.ui.status_label.hide()
             self.ui.nk3_status.hide()
             self.ui.more_info.hide()
-            self.ui.nk3_label.setText(f"{data.model} Bootloader")
+            self.ui.nk3_label.setText(tr("{model} Bootloader").format(model=data.model))
             self.status_error(InitStatus(0))
 
         else:
@@ -152,11 +157,13 @@ class OverviewTab(QtUtilsMixIn, QWidget):
                 if not self.data.make_cred_uv_not_rqd:
                     self.ui.btn_check_authenticity.setEnabled(False)
                     self.ui.btn_check_authenticity.setToolTip(
-                        "Please update firmware or disable always UV to continue"
+                        tr("Please update firmware or disable always UV to continue")
                     )
             elif not _windows_client_available():
                 self.ui.btn_check_authenticity.setEnabled(False)
-                self.ui.btn_check_authenticity.setToolTip("Unable to communicate for FIDO commands")
+                self.ui.btn_check_authenticity.setToolTip(
+                    tr("Unable to communicate for FIDO commands")
+                )
 
     def set_device_data(
         self, path: str, uuid: str, version: str, variant: str, init_status: str
@@ -185,22 +192,22 @@ class OverviewTab(QtUtilsMixIn, QWidget):
         btn_really_enabled = enabled and not self.using_ccid
         if enabled and self.using_ccid:
             self.common_ui.info.info.emit(
-                "Please restart the application as an administrator to be able to update"
+                tr("Please restart the application as an administrator to be able to update")
             )
-            tooltip = "Please restart the application as an administrator to be able to update"
+            tooltip = tr("Please restart the application as an administrator to be able to update")
 
         if not enabled:
             self.common_ui.info.info.emit(
-                "Please remove all Nitrokey devices except the one you want to update."
+                tr("Please remove all Nitrokey devices except the one you want to update.")
             )
-            tooltip = "Please remove all Nitrokey devices except the one you want to update."
+            tooltip = tr("Please remove all Nitrokey devices except the one you want to update.")
 
         for btn in [self.ui.btn_update, self.ui.btn_update_with_file]:
             btn.setEnabled(btn_really_enabled)
             btn.setToolTip(tooltip)
 
     def update_btns_during_update(self, enabled: bool) -> None:
-        tooltip = "" if enabled else "Update is already running. Please wait."
+        tooltip = "" if enabled else tr("Update is already running. Please wait.")
         self.busy_state_changed.emit(not enabled)
         for btn in [self.ui.btn_update, self.ui.btn_update_with_file]:
             btn.setEnabled(enabled)
@@ -223,13 +230,21 @@ class OverviewTab(QtUtilsMixIn, QWidget):
             msg = ": " + result.message
 
         if result.status == UpdateStatus.SUCCESS:
-            self.common_ui.info.info.emit(f"{result.model} successfully updated{msg}")
+            self.common_ui.info.info.emit(
+                tr("{model} successfully updated{msg}").format(model=result.model, msg=msg)
+            )
         elif result.status == UpdateStatus.ERROR:
-            self.common_ui.info.error.emit(f"{result.model} update failed{msg}")
+            self.common_ui.info.error.emit(
+                tr("{model} update failed{msg}").format(model=result.model, msg=msg)
+            )
         elif result.status == UpdateStatus.ABORTED:
-            self.common_ui.info.error.emit(f"{result.model} update aborted{msg}")
+            self.common_ui.info.error.emit(
+                tr("{model} update aborted{msg}").format(model=result.model, msg=msg)
+            )
         else:
-            self.common_ui.info.error.emit(f"Unexpected update result: {result.status}{msg}")
+            self.common_ui.info.error.emit(
+                tr("Unexpected update result: {status}{msg}").format(status=result.status, msg=msg)
+            )
 
         self.common_ui.gui.refresh_devices.emit()
 
@@ -255,7 +270,7 @@ class OverviewTab(QtUtilsMixIn, QWidget):
     def authenticity_result(self, result_val: bool, result_reason: str) -> None:
         result_button = self.ui.btn_check_authenticity
         if result_val:
-            result_button.setText("Verified Authentic")
+            result_button.setText(tr("Verified Authentic"))
             result_button.setStyleSheet(
                 "QPushButton {"
                 "background-color: rgba(115, 215, 125, 0.18);"
@@ -266,7 +281,7 @@ class OverviewTab(QtUtilsMixIn, QWidget):
             logger.info("Authenticator verified")
         else:
             if result_reason:  # This being None means operation cancelled or device busy
-                result_button.setText("Verification Failed")
+                result_button.setText(tr("Verification Failed"))
                 result_button.setStyleSheet(
                     "QPushButton {"
                     "background-color: rgba(192, 57, 43, 0.18);"

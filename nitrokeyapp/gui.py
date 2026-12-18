@@ -8,8 +8,8 @@ from types import FrameType, TracebackType
 from nitrokey import _VID_NITROKEY
 from nitrokey.trussed import Model, Transport
 from PySide6 import QtWidgets
-from PySide6.QtCore import QEvent, Qt, QTimer, Signal, Slot
-from PySide6.QtGui import QCursor
+from PySide6.QtCore import QEvent, QSignalBlocker, Qt, QTimer, Signal, Slot
+from PySide6.QtGui import QActionGroup, QCursor
 from usbmonitor import USBMonitor
 from usbmonitor.attributes import ID_USB_INTERFACES, ID_VENDOR_ID
 
@@ -18,12 +18,20 @@ from nitrokeyapp.device_manager import DeviceManager
 from nitrokeyapp.device_view import DeviceView
 from nitrokeyapp.error_dialog import ErrorDialog
 from nitrokeyapp.fido2_tab import Fido2Tab
+from nitrokeyapp.i18n import (
+    language_options,
+    language_override_active,
+    preferred_language,
+    save_language,
+    tr,
+)
 from nitrokeyapp.information_box import InfoBox
 from nitrokeyapp.nk3_button import Nk3Button
 from nitrokeyapp.overview_tab import OverviewTab
 from nitrokeyapp.progress_box import ProgressBox
 from nitrokeyapp.prompt_box import PromptBox
 from nitrokeyapp.qt_utils_mix_in import QtUtilsMixIn
+from nitrokeyapp.restart import RestartView, device_key
 from nitrokeyapp.secrets_tab import SecretsTab
 from nitrokeyapp.settings_tab import SettingsTab
 from nitrokeyapp.touch import TouchIndicator
@@ -35,27 +43,36 @@ from nitrokeyapp.welcome_tab import WelcomeTab
 logger = logging.getLogger(__name__)
 
 PASSKEYS_TAB_INDEX = 2
-PASSKEYS_ADMIN_REQUIRED_MESSAGE = (
-    "Managing passkeys requires administrator privileges on Windows. "
-    "Please restart the Nitrokey App as administrator to list or delete passkeys."
-)
-
-UPDATE_IN_PROGRESS_MESSAGE = (
-    "A firmware update is in progress. Please wait until it has finished "
-    "before closing the application."
-)
-
+SETTINGS_TAB_INDEX = 3
 SIGNAL_WAKEUP_INTERVAL_MS = 200
+
+
+def passkeys_admin_required_message() -> str:
+    return tr(
+        "Managing passkeys requires administrator privileges on Windows. "
+        "Please restart the Nitrokey App as administrator to list or delete passkeys."
+    )
+
+
+def update_in_progress_message() -> str:
+    return tr(
+        "A firmware update is in progress. Please wait until it has finished "
+        "before closing the application."
+    )
 
 
 class GUI(QtUtilsMixIn, QtWidgets.QMainWindow):
     trigger_handle_exception = Signal(object, BaseException, object)
     trigger_update_devices = Signal()
     trigger_refresh_devices = Signal()
+    restart_requested = Signal(object)
 
-    def __init__(self, qt_app: QtWidgets.QApplication, log_file: str):
+    def __init__(
+        self, qt_app: QtWidgets.QApplication, log_file: str, restart_view: RestartView | None = None
+    ):
         QtWidgets.QMainWindow.__init__(self)
         QtUtilsMixIn.__init__(self)
+        self._startup_restart_view = restart_view
 
         # start monitoring usb
         # usb-monitor uses different formats for the VID depending on the operating system, see:
@@ -69,8 +86,8 @@ class GUI(QtUtilsMixIn, QtWidgets.QMainWindow):
             {ID_VENDOR_ID: f"0x{nk_vid.lower()}"},
             {ID_VENDOR_ID: str(_VID_NITROKEY)},
         )
-        monitor = USBMonitor(filter_devices=device_filter)
-        monitor.start_monitoring(
+        self._monitor = USBMonitor(filter_devices=device_filter)
+        self._monitor.start_monitoring(
             on_connect=self.detect_added_devices, on_disconnect=self.detect_removed_devices
         )
 
@@ -123,6 +140,8 @@ class GUI(QtUtilsMixIn, QtWidgets.QMainWindow):
         self.settings_tab._worker.reset_passwords.connect(self.secrets_tab.invalidate)
         self.settings_tab.device_label_changed.connect(self.refresh_device_label)
         self.busy_count = 0
+        self._pending_restart: RestartView | None = None
+        self.setup_language_menu()
         for view in self.views:
             if view.worker:
                 view.worker.busy_state_changed.connect(self.set_busy)
@@ -167,7 +186,7 @@ class GUI(QtUtilsMixIn, QtWidgets.QMainWindow):
         # surface the reason via tooltip on hover.
         self.passkeys_admin_required = get_transport() == Transport.CCID
         if self.passkeys_admin_required:
-            self.tabs.setTabToolTip(PASSKEYS_TAB_INDEX, PASSKEYS_ADMIN_REQUIRED_MESSAGE)
+            self.tabs.setTabToolTip(PASSKEYS_TAB_INDEX, passkeys_admin_required_message())
 
         # set some spacing between Nitrokey buttons
         self.ui.nitrokeyButtonsLayout.setSpacing(8)
@@ -178,11 +197,105 @@ class GUI(QtUtilsMixIn, QtWidgets.QMainWindow):
         self.home_button.clicked.connect(self.home_button_pressed)
 
         self.init_gui()
+        self._startup_restart_view = None
+        # Prefer the larger initial layout, but leave room for window
+        # decorations and respect the current screen's logical work area.
+        available = self.screen().availableGeometry()
+        self.resize(
+            min(self.width(), max(1, available.width() - 32)),
+            min(self.height(), max(1, available.height() - 64)),
+        )
         self.show()
 
         self.setup_signal_handling()
 
         check_ccid_config(self)
+
+    def setup_language_menu(self) -> None:
+        self.language_menu = self.menuBar().addMenu(tr("Language"))
+        self.language_actions = QActionGroup(self.language_menu)
+        self.language_actions.setExclusive(True)
+        selected = preferred_language()
+        self._startup_language = selected
+        for code, label in language_options().items():
+            action = self.language_menu.addAction(label)
+            action.setCheckable(True)
+            action.setData(code)
+            self.language_actions.addAction(action)
+            action.setChecked(code == selected)
+            action.triggered.connect(
+                lambda checked, value=code: self.change_language(value) if checked else None
+            )
+
+    def change_language(self, code: str) -> None:
+        if code != preferred_language() and not save_language(code):
+            QtWidgets.QMessageBox.warning(
+                self, tr("Language"), tr("The language preference could not be saved.")
+            )
+            previous = preferred_language()
+            for action in self.language_actions.actions():
+                action.setChecked(action.data() == previous)
+            return
+        # A dismissed or blocked restart can be requested again by selecting
+        # the same pending language. Returning to the startup language needs
+        # no restart, unless a temporary override is active.
+        if code == self._startup_language and not language_override_active():
+            return
+        message = tr("Restart the Nitrokey App to apply the selected language.")
+        if language_override_active():
+            message += "\n\n" + tr(
+                "A language override is active. Restart without NITROKEY_APP_LANGUAGE "
+                "to use the saved preference."
+            )
+        dialog = QtWidgets.QMessageBox(
+            QtWidgets.QMessageBox.Icon.Information,
+            tr("Language"),
+            message,
+            QtWidgets.QMessageBox.StandardButton.Close,
+            self,
+        )
+        restart_button = dialog.addButton("Restart App", QtWidgets.QMessageBox.ButtonRole.AcceptRole)
+        dialog.setDefaultButton(restart_button)
+        dialog.setEscapeButton(QtWidgets.QMessageBox.StandardButton.Close)
+        dialog.exec()
+        if dialog.clickedButton() is restart_button:
+            self.request_language_restart()
+
+    def request_language_restart(self) -> None:
+        # A nested dialog runs the event loop: re-check busy state at the
+        # moment the user actually chooses to restart.
+        if self.is_update_running():
+            self.info_box.set_error_status(update_in_progress_message())
+            return
+        if self.busy_count != 0:
+            self.info_box.set_error_status(tr("Device busy or operation cancelled"))
+            return
+
+        view = RestartView()
+        if self.selected_device is not None:
+            tab = self.tabs.currentIndex()
+            section = (
+                self.settings_tab.restart_section() if tab == SETTINGS_TAB_INDEX else None
+            )
+            view = RestartView(device_key(self.selected_device), tab, section)
+
+        self._pending_restart = view
+        if not self.close():
+            self._pending_restart = None
+
+    def restore_restart_view(self, view: RestartView) -> None:
+        # Never select a different security key just because its list position
+        # matches the old one. If the device disappeared, return to Home.
+        if view.device is None:
+            self.hide_device()
+            return
+        for data in self.device_manager:
+            if device_key(data) == view.device:
+                self.show_device(data, initial_tab=view.tab)
+                if self.tabs.currentIndex() == SETTINGS_TAB_INDEX:
+                    self.settings_tab.restore_section(view.settings_section)
+                return
+        self.hide_device()
 
     def setup_signal_handling(self) -> None:
         """Install a custom SIGINT handler for a clean shutdown.
@@ -208,7 +321,7 @@ class GUI(QtUtilsMixIn, QtWidgets.QMainWindow):
     def handle_sigint(self, sig: int, frame: FrameType | None) -> None:
         if self.is_update_running():
             logger.warning("Ignoring SIGINT: a firmware update is in progress")
-            self.info_box.set_error_status(UPDATE_IN_PROGRESS_MESSAGE)
+            self.info_box.set_error_status(update_in_progress_message())
             return
 
         logger.info("Received SIGINT, closing application")
@@ -308,7 +421,11 @@ class GUI(QtUtilsMixIn, QtWidgets.QMainWindow):
         if len(self.device_manager) > 0:
             self.l_insert_nitrokey.hide()
             self.hide_navigation()
-            if self.selected_device:
+            if self._startup_restart_view is not None:
+                # Restore once, before refreshing the default device or tab.
+                self.restore_restart_view(self._startup_restart_view)
+                self._startup_restart_view = None
+            elif self.selected_device:
                 self.show_device(self.selected_device)
             self.toggle_update_btn()
         else:
@@ -352,7 +469,7 @@ class GUI(QtUtilsMixIn, QtWidgets.QMainWindow):
         self.ui.main_logo.setFixedHeight(200)
         self.ui.main_logo.setContentsMargins(30, 40, 40, 40)
 
-    def show_device(self, data: DeviceData) -> None:
+    def show_device(self, data: DeviceData, *, initial_tab: int = 0) -> None:
         self.selected_device = data
         for btn in self.device_buttons:
             if btn.data == data:
@@ -362,22 +479,33 @@ class GUI(QtUtilsMixIn, QtWidgets.QMainWindow):
 
         self.info_box.set_device(data.display_name)
         self.tabs.show()
-        self.tabs.setCurrentIndex(0)
+        # Select the desired tab before any view refresh, to avoid starting
+        # a read on the Overview tab and immediately switching to another.
+        with QSignalBlocker(self.tabs):
+            if self.selected_device.is_too_old:
+                self.tabs.setTabVisible(1, True)
+                self.tabs.setTabEnabled(1, False)
+                self.tabs.setTabVisible(2, True)
+                self.tabs.setTabEnabled(2, False)
+                self.tabs.setTabEnabled(3, False)
+            else:
+                is_nk3 = self.selected_device.model == Model.NK3
+                has_fido2 = self.selected_device.model in (Model.NK3, Model.NKPK)
+                self.tabs.setTabVisible(1, is_nk3)
+                self.tabs.setTabEnabled(1, is_nk3)
+                self.tabs.setTabVisible(2, has_fido2)
+                self.tabs.setTabEnabled(2, has_fido2 and not self.passkeys_admin_required)
+                self.tabs.setTabEnabled(3, True)
 
-        if self.selected_device.is_too_old:
-            self.tabs.setTabVisible(1, True)
-            self.tabs.setTabEnabled(1, False)
-            self.tabs.setTabVisible(2, True)
-            self.tabs.setTabEnabled(2, False)
-            self.tabs.setTabEnabled(3, False)
-        else:
-            is_nk3 = self.selected_device.model == Model.NK3
-            has_fido2 = self.selected_device.model in (Model.NK3, Model.NKPK)
-            self.tabs.setTabVisible(1, is_nk3)
-            self.tabs.setTabEnabled(1, is_nk3)
-            self.tabs.setTabVisible(2, has_fido2)
-            self.tabs.setTabEnabled(2, has_fido2 and not self.passkeys_admin_required)
-            self.tabs.setTabEnabled(3, True)
+            if (
+                0 <= initial_tab < self.tabs.count()
+                and self.tabs.isTabVisible(initial_tab)
+                and self.tabs.isTabEnabled(initial_tab)
+            ):
+                self.tabs.setCurrentIndex(initial_tab)
+            else:
+                self.tabs.setCurrentIndex(0)
+        self.info_box.pin_icon.setVisible(self.tabs.currentIndex() == 1)
 
         self.show_navigation()
         self.welcome_widget.hide()
@@ -440,6 +568,7 @@ class GUI(QtUtilsMixIn, QtWidgets.QMainWindow):
         else:
             self.busy_count = self.busy_count - 1
 
+        self.language_menu.setEnabled(self.busy_count == 0)
         if self.busy_count == 0:
             self.unsetCursor()
             self.home_button.setEnabled(True)
@@ -467,12 +596,31 @@ class GUI(QtUtilsMixIn, QtWidgets.QMainWindow):
     def closeEvent(self, event: QEvent) -> None:
         if self.is_update_running():
             logger.warning("Ignoring close request: a firmware update is in progress")
-            self.info_box.set_error_status(UPDATE_IN_PROGRESS_MESSAGE)
+            self.info_box.set_error_status(update_in_progress_message())
             event.ignore()
             return
 
-        self.overview_tab.worker_thread.quit()
-        self.settings_tab.worker_thread.quit()
-        self.secrets_tab.worker_thread.quit()
-        self.fido2_tab.worker_thread.quit()
+        if self._pending_restart is not None and self.busy_count != 0:
+            self.info_box.set_error_status(tr("Device busy or operation cancelled"))
+            event.ignore()
+            return
+
+        threads = (
+            self.overview_tab.worker_thread,
+            self.settings_tab.worker_thread,
+            self.secrets_tab.worker_thread,
+            self.fido2_tab.worker_thread,
+        )
+        for thread in threads:
+            thread.quit()
+        if self._pending_restart is not None:
+            # Do not let a second instance reopen the USB key while the first
+            # one still has active workers. The language menu is idle-only.
+            try:
+                self._monitor.stop_monitoring()
+            except Exception:
+                logger.warning("Failed to stop USB monitoring before restart", exc_info=True)
+            for thread in threads:
+                thread.wait()
+            self.restart_requested.emit(self._pending_restart)
         event.accept()
