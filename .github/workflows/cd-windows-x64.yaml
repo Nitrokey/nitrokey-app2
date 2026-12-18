@@ -111,8 +111,8 @@ jobs:
       - name: Build object files
         run: |
           $Env:Path += ";" + "$Env:WIX" + "bin"
-          candle .\ci-scripts\windows\wix\Product.wxs -o Product.wixobj
-          candle .\Sources.wxs -o .\Sources.wixobj
+          candle -arch x64 .\ci-scripts\windows\wix\Product.wxs -o Product.wixobj
+          candle -arch x64 .\Sources.wxs -o .\Sources.wixobj
       - name: Build installer package
         run: |
           $Env:Path += ";" + "$Env:WIX" + "bin"

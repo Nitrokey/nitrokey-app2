@@ -26,6 +26,12 @@ workflows:
         - 'actions/setup-python@v7'
         - 'actions/upload-artifact@v7'
         - 'pypa/gh-action-pypi-publish@release/v1'
+    '.github/workflows/cd-windows-arm64.yaml':
+        - 'actions/checkout@v7'
+        - 'actions/download-artifact@v8'
+        - 'actions/setup-python@v7'
+        - 'actions/upload-artifact@v7'
+        - 'softprops/action-gh-release@v3'
     '.github/workflows/cd-windows-x64.yaml':
         - 'actions/checkout@v7'
         - 'actions/download-artifact@v8'
