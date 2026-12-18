@@ -128,7 +128,7 @@ class UpdateGUI(UpdateUi):
     def confirm_update_same_version(self, version: Version) -> None:
         res = self.run_confirm_dialog(
             f"{self.model} Firmware Update",
-            "The version of the firmware image is the same as on the device."
+            "The version of the firmware image is the same as on the device. "
             + "Do you want to continue anyway?",
         )
         if not res:
