@@ -67,6 +67,52 @@ class LayoutTest(unittest.TestCase):
                         if code != "en":
                             self.app.removeTranslator(translator)
 
+    def test_pin_visibility_actions_toggle_only_their_own_field(self) -> None:
+        from PySide6.QtWidgets import QLineEdit, QWidget
+
+        from nitrokeyapp.qt_utils_mix_in import QtUtilsMixIn
+        from nitrokeyapp.settings_tab import SettingsTab
+
+        class PinWidget(QWidget):
+            field_btn = SettingsTab.field_btn
+            _set_password_visibility = SettingsTab._set_password_visibility
+            get_qicon = staticmethod(QtUtilsMixIn.get_qicon)
+
+        widget = PinWidget()
+        widget.ui = QtUtilsMixIn.load_ui("settings_tab.ui", widget)
+        self.addCleanup(widget.close)
+        widget.field_btn()
+        fields = (
+            widget.current_password,
+            widget.new_password,
+            widget.repeat_password,
+        )
+        actions = (
+            widget.action_current_password_show,
+            widget.action_new_password_show,
+            widget.action_repeat_password_show,
+        )
+        for field in fields:
+            field.setEchoMode(QLineEdit.EchoMode.Password)
+            field.setText("test-pin")
+
+        for index, action in enumerate(actions):
+            with self.subTest(field=index):
+                action.setVisible(True)
+                action.trigger()
+                for other, field in enumerate(fields):
+                    expected = (
+                        QLineEdit.EchoMode.Normal
+                        if other == index
+                        else QLineEdit.EchoMode.Password
+                    )
+                    self.assertEqual(field.echoMode(), expected)
+                    self.assertEqual(field.text(), "test-pin")
+                action.trigger()
+                self.assertTrue(
+                    all(field.echoMode() == QLineEdit.EchoMode.Password for field in fields)
+                )
+
     def test_status_wrap_and_original_timeouts(self) -> None:
         from PySide6.QtCore import Qt
 

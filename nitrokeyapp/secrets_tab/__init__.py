@@ -673,7 +673,7 @@ class SecretsTab(QtUtilsMixIn, QWidget):
         if credential.otp or credential.other:
             self.ui.otp.setReadOnly(True)
 
-            self.select_algorithm(str(credential.otp or credential.other))
+            self._select_algorithm_by_id(str(credential.otp or credential.other))
             self.ui.select_algorithm.setEnabled(False)
             self.action_hmac_gen.setVisible(False)
 
@@ -697,7 +697,7 @@ class SecretsTab(QtUtilsMixIn, QWidget):
             self.ui.otp.clear()
             self.ui.otp.setReadOnly(False)
             self.ui.otp.setPlaceholderText(tr("<empty>"))
-            self.select_algorithm("Password only")
+            self._select_algorithm_by_id("Password only")
             self.ui.select_algorithm.setEnabled(True)
 
         self.check_credential()
@@ -784,7 +784,7 @@ class SecretsTab(QtUtilsMixIn, QWidget):
         self.ui.algorithm_show.hide()
 
         self.ui.select_algorithm.show()
-        self.select_algorithm("Password only")
+        self._select_algorithm_by_id("Password only")
         self.ui.select_algorithm.setEnabled(True)
         self.action_hmac_gen.setVisible(False)
 
@@ -805,7 +805,7 @@ class SecretsTab(QtUtilsMixIn, QWidget):
             if identifier == "Password only":
                 combo.setItemText(index, tr("Password only"))
 
-    def select_algorithm(self, identifier: str) -> None:
+    def _select_algorithm_by_id(self, identifier: str) -> None:
         combo = self.ui.select_algorithm
         index = combo.findData(identifier)
         if index >= 0:

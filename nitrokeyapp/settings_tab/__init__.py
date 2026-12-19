@@ -293,7 +293,7 @@ class SettingsTab(QtUtilsMixIn, QWidget):
             (self.ui.repeat_password, self.action_repeat_password_show),
         ]:
             action.triggered.connect(
-                lambda f=field, a=action: self._set_password_visibility(
+                lambda _checked=False, f=field, a=action: self._set_password_visibility(
                     f, a, f.echoMode() == QLineEdit.EchoMode.Password
                 )
             )

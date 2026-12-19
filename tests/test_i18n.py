@@ -6,7 +6,6 @@ import tempfile
 import unittest
 from collections import Counter
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from xml.etree import ElementTree
 
@@ -69,11 +68,27 @@ class CatalogTest(unittest.TestCase):
             self.assertEqual(text.get("notr"), "true")
 
 
+    def test_password_widget_names_do_not_shadow_methods(self) -> None:
+        source = ROOT / "secrets_tab" / "__init__.py"
+        tree = ast.parse(source.read_text(encoding="utf-8"))
+        tab = next(
+            node for node in tree.body
+            if isinstance(node, ast.ClassDef) and node.name == "SecretsTab"
+        )
+        methods = {
+            node.name for node in tab.body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        }
+        ui = ElementTree.parse(ROOT / "ui" / "secrets_tab.ui")
+        widget_names = {widget.get("name") for widget in ui.iter("widget")}
+        self.assertFalse(methods & widget_names)
+
+
 class QtTranslationTest(unittest.TestCase):
     def test_german_catalog_language_preference_and_selector(self) -> None:
         try:
             from PySide6.QtCore import QSettings
-            from PySide6.QtWidgets import QApplication, QComboBox, QMainWindow, QPushButton
+            from PySide6.QtWidgets import QApplication, QComboBox, QMainWindow, QPushButton, QWidget
         except ImportError:
             self.skipTest("PySide6 is not installed")
         from nitrokeyapp.i18n import install_translations, preferred_language, save_language, tr
@@ -103,25 +118,32 @@ class QtTranslationTest(unittest.TestCase):
                     self.assertEqual(tr("Passwords"), "Passwörter")
                     self.assertEqual(tr("Untranslated test string"), "Untranslated test string")
 
-                    ui = QtUtilsMixIn.load_ui("secrets_tab.ui")
-                    self.assertEqual(ui.findChild(QPushButton, "btn_save").text(), "Speichern")
-                    combo = ui.findChild(QComboBox, "select_algorithm")
-                    self.assertEqual(combo.itemText(0), "Password only")
-                    # Exercise just the selector methods, without starting device workers.
+                    # Use the same UI loader and bound methods as SecretsTab,
+                    # without starting device workers or accessing a real Nitrokey.
                     from nitrokeyapp.secrets_tab import SecretsTab
 
-                    stub = SimpleNamespace(ui=SimpleNamespace(select_algorithm=combo))
-                    SecretsTab.setup_algorithm_selector(stub)
+                    class SelectorWidget(QWidget):
+                        setup_algorithm_selector = SecretsTab.setup_algorithm_selector
+                        _select_algorithm_by_id = SecretsTab._select_algorithm_by_id
+
+                    selector = SelectorWidget()
+                    selector.ui = QtUtilsMixIn.load_ui("secrets_tab.ui", selector)
+                    self.assertIs(selector.ui, selector)
+                    self.assertEqual(selector.findChild(QPushButton, "btn_save").text(), "Speichern")
+                    combo = selector.findChild(QComboBox, "select_algorithm")
+                    self.assertEqual(combo.itemText(0), "Password only")
+                    self.assertTrue(callable(selector._select_algorithm_by_id))
+                    selector.setup_algorithm_selector()
                     self.assertEqual(combo.itemText(0), "Nur Passwort")
                     self.assertEqual(combo.itemData(0), "Password only")
-                    SecretsTab.select_algorithm(stub, "TOTP")
+                    selector._select_algorithm_by_id("TOTP")
                     self.assertEqual(combo.currentData(), "TOTP")
                     combo.setMaxCount(3)
                     combo.setMaxCount(4)
                     combo.addItem("HMAC", "HMAC")
-                    SecretsTab.select_algorithm(stub, "HMAC")
+                    selector._select_algorithm_by_id("HMAC")
                     self.assertEqual(combo.currentData(), "HMAC")
-                    SecretsTab.select_algorithm(stub, "Password only")
+                    selector._select_algorithm_by_id("Password only")
                     self.assertEqual(combo.currentData(), "Password only")
 
                     # Exercise the menu without starting USB monitoring or device workers.
