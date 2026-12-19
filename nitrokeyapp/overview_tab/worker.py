@@ -20,6 +20,7 @@ from PySide6.QtCore import Signal, Slot
 
 from nitrokeyapp.common_ui import CommonUi
 from nitrokeyapp.device_data import DeviceData
+from nitrokeyapp.i18n import tr
 from nitrokeyapp.update import UpdateGUI, UpdateResult
 from nitrokeyapp.utils import get_transport
 from nitrokeyapp.worker import Job, Worker
@@ -84,7 +85,7 @@ class VerifyAuthenticity(Job):
         try:
             authentic = self._verify(transport)
         except Exception as e:
-            self.trigger_error(f"Failed to verify device authenticity: {e}")
+            self.trigger_error(tr("Failed to verify device authenticity: {e}").format(e=e))
             self.is_authentic.emit(False, None)
             return
 
@@ -142,7 +143,7 @@ class VerifyAuthenticity(Job):
             make_credential_result = fido2_client.make_credential(create_options["publicKey"])
         except Exception as e:
             touch.stop.emit()
-            raise ValueError("Device busy or operation cancelled") from e
+            raise ValueError(tr("Device busy or operation cancelled")) from e
 
         touch.stop.emit()
         try:
@@ -150,23 +151,23 @@ class VerifyAuthenticity(Job):
         except ValueError as e:
             return False, str(e)
         except Exception:
-            return False, "Bad signature"
+            return False, tr("Bad signature")
 
         if "x5c" not in make_credential_result.response.attestation_object.att_stmt:
-            return False, "Missing attestation certificate"
+            return False, tr("Missing attestation certificate")
 
         cert = make_credential_result.response.attestation_object.att_stmt["x5c"]
         cert_hash = sha256(cert[0]).digest().hex()
         expected_certs = Fido2Certs.get(self.data._device.fido2_certs, firmware_version)
         if expected_certs and cert_hash in expected_certs.hashes:
-            return True, "Verification successful"
+            return True, tr("Verification successful")
 
         if cert_hash in test_certs:
-            return False, "Nitrokey Test device"
+            return False, tr("Nitrokey Test device")
 
         logger.warning(f"Unexpected cert hash {cert_hash}")
         logger.warning(f"Unexpected cert: {base64.urlsafe_b64encode(cert[0]).decode()}")
-        return False, "Unexpected attestation certificate"
+        return False, tr("Unexpected attestation certificate")
 
 
 class OverviewWorker(Worker):

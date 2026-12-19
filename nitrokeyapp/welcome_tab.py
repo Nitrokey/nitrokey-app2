@@ -6,6 +6,7 @@ from PySide6.QtCore import Slot
 from PySide6.QtWidgets import QWidget
 
 from nitrokeyapp import __version__
+from nitrokeyapp.i18n import tr
 from nitrokeyapp.logger import save_log
 from nitrokeyapp.qt_utils_mix_in import QtUtilsMixIn
 
@@ -36,19 +37,19 @@ class WelcomeTab(QtUtilsMixIn, QWidget):
         try:
             release = REPOSITORY.get_latest_release()
         except Exception:
-            self.ui.CheckUpdate.setText("No connection")
+            self.ui.CheckUpdate.setText(tr("No connection"))
             return
 
         current = Version.from_str(__version__)
         latest = Version.from_v_str(release.tag)
 
         if current < latest:
-            self.ui.CheckUpdate.setText("update available")
+            self.ui.CheckUpdate.setText(tr("update available"))
             self.ui.CheckUpdate.pressed.connect(
                 lambda: webbrowser.open("https://github.com/Nitrokey/nitrokey-app2/releases")
             )
         else:
-            self.ui.CheckUpdate.setText("App is up to date")
+            self.ui.CheckUpdate.setText(tr("App is up to date"))
 
     @Slot()
     def save_log(self) -> None:

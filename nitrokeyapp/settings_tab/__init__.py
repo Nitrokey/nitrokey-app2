@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QLineEdit, QTreeWidgetItem, QWidget
 from nitrokeyapp.common_ui import CommonUi
 from nitrokeyapp.device_data import DeviceData
 from nitrokeyapp.device_label import LABEL_MAX_BYTES, validate_label
+from nitrokeyapp.i18n import tr
 from nitrokeyapp.qt_utils_mix_in import QtUtilsMixIn
 from nitrokeyapp.worker import Worker
 
@@ -40,61 +41,69 @@ RESET_ICON = QtUtilsMixIn.get_qicon("refresh.svg")
 SHOW_ICON = QtUtilsMixIn.get_qicon("visibility.svg")
 HIDE_ICON = QtUtilsMixIn.get_qicon("visibility_off.svg")
 
-SETTINGS: dict[State, dict] = {
-    State.Device: {
-        "parent": None,
-        "icon": None,
-        "name": "Device",
-        "desc": "Settings that apply to the whole Nitrokey.",
-    },
-    State.DeviceLabel: {
-        "parent": State.Device,
-        "icon": None,
-        "name": "Label",
-        "desc": "Give this Nitrokey a name to tell it apart from "
-        + "your other Nitrokeys. Besides letters and numbers, you can also paste in emoji. "
-        + "The label is stored on "
-        + "the Nitrokey and shown in the device list. It can be up to "
-        + f"{LABEL_MAX_BYTES} bytes long."
-        + "<br><br><b>Leave the field empty to remove the label.</b>",
-    },
-    State.Fido: {
-        "parent": None,
-        "icon": None,
-        "name": "FIDO2",
-        "desc": "FIDO2 is an authentication standard that enables secure "
-        + "and passwordless access to online services. It uses public "
-        + "key cryptography to provide strong authentication and "
-        + "protect against phishing and other security threats.",
-    },
-    State.FidoPin: {"parent": State.Fido, "icon": PIN_ICON, "name": "Pin Change"},
-    State.FidoReset: {
-        "parent": State.Fido,
-        "icon": RESET_ICON,
-        "name": "Factory Reset",
-        "desc": "During a FIDO reset, the password is not set. All "
-        + "previously set credentials are removed. "
-        + "Any existing authentication data, such as U2F, Passkeys and FIDO2 "
-        + "authentication factors are deleted. After the reset, the user "
-        + "will need to re-register or re-enroll their authentication "
-        + "credentials to access the system or service again.",
-    },
-    State.Passwords: {
-        "parent": None,
-        "icon": None,
-        "name": "Passwords",
-        "desc": "Within Passwords various credentials and 2FAs like OTPs can "
-        + "be stored and managed. Supported are: Plain usernames using a "
-        + "password, HOTPs, TOTPs, ReverseHOTPs and HMAC.",
-    },
-    State.PasswordsPin: {"parent": State.Passwords, "icon": PIN_ICON, "name": "Pin Change"},
-    State.PasswordsReset: {
-        "parent": State.Passwords,
-        "icon": RESET_ICON,
-        "name": "Factory Reset",
-        "desc": "This operation will inevitably remove all your credentials in Passwords!",
-    },
-}
+
+def translated_settings() -> dict[State, dict]:
+    return {
+        State.Device: {
+            "parent": None,
+            "icon": None,
+            "name": tr("Device"),
+            "desc": tr("Settings that apply to the whole Nitrokey."),
+        },
+        State.DeviceLabel: {
+            "parent": State.Device,
+            "icon": None,
+            "name": tr("Label"),
+            "desc": tr(
+                "Give this Nitrokey a name to tell it apart from your other Nitrokeys. "
+                "Besides letters and numbers, you can also paste in emoji. The label is "
+                "stored on the Nitrokey and shown in the device list. It can be up to "
+                "{LABEL_MAX_BYTES} bytes long.<br><br><b>Leave the field empty to remove "
+                "the label.</b>"
+            ).format(LABEL_MAX_BYTES=LABEL_MAX_BYTES),
+        },
+        State.Fido: {
+            "parent": None,
+            "icon": None,
+            "name": "FIDO2",
+            "desc": tr(
+                "FIDO2 is an authentication standard that enables secure and passwordless "
+                "access to online services. It uses public key cryptography to provide "
+                "strong authentication and protect against phishing and other security "
+                "threats."
+            ),
+        },
+        State.FidoPin: {"parent": State.Fido, "icon": PIN_ICON, "name": tr("Pin Change")},
+        State.FidoReset: {
+            "parent": State.Fido,
+            "icon": RESET_ICON,
+            "name": tr("Factory Reset"),
+            "desc": tr(
+                "During a FIDO reset, the password is not set. All previously set "
+                "credentials are removed. Any existing authentication data, such as U2F, "
+                "Passkeys and FIDO2 authentication factors are deleted. After the reset, "
+                "the user will need to re-register or re-enroll their authentication "
+                "credentials to access the system or service again."
+            ),
+        },
+        State.Passwords: {
+            "parent": None,
+            "icon": None,
+            "name": tr("Passwords"),
+            "desc": tr(
+                "Within Passwords various credentials and 2FAs like OTPs can be stored and "
+                "managed. Supported are: Plain usernames using a password, HOTPs, TOTPs, "
+                "ReverseHOTPs and HMAC."
+            ),
+        },
+        State.PasswordsPin: {"parent": State.Passwords, "icon": PIN_ICON, "name": tr("Pin Change")},
+        State.PasswordsReset: {
+            "parent": State.Passwords,
+            "icon": RESET_ICON,
+            "name": tr("Factory Reset"),
+            "desc": tr("This operation will inevitably remove all your credentials in Passwords!"),
+        },
+    }
 
 
 class SettingsTab(QtUtilsMixIn, QWidget):
@@ -158,9 +167,10 @@ class SettingsTab(QtUtilsMixIn, QWidget):
         self.ui.btn_reset.pressed.connect(self.reset_action)
 
         self.items = {}
+        self.settings = translated_settings()
 
         # top-lvl items
-        for state, data in SETTINGS.items():
+        for state, data in self.settings.items():
             if data.get("parent") is None:
                 item = QTreeWidgetItem(self.ui.settings_tree)
                 item.setText(0, data["name"].upper())
@@ -174,7 +184,7 @@ class SettingsTab(QtUtilsMixIn, QWidget):
                 self.items[state] = item
 
         # sub-items
-        for state, data in SETTINGS.items():
+        for state, data in self.settings.items():
             if data.get("parent") is not None:
                 item = QTreeWidgetItem(self.items[data["parent"]])
                 item.setText(0, data["name"])
@@ -208,7 +218,7 @@ class SettingsTab(QtUtilsMixIn, QWidget):
 
     @property
     def title(self) -> str:
-        return "Settings"
+        return tr("Settings")
 
     @property
     def widget(self) -> QWidget:
@@ -242,6 +252,31 @@ class SettingsTab(QtUtilsMixIn, QWidget):
         for state in [State.Device, State.DeviceLabel]:
             self.items[state].setHidden(not has_label)
 
+    def restart_section(self) -> str | None:
+        """Save navigation only; never save PINs or unfinished edits."""
+        if self.active_item is None or self.ui.settings_frame.isHidden():
+            return None
+        state = self.active_item.data(1, 0)
+        return state.name if isinstance(state, State) else None
+
+    def restore_section(self, section: str | None) -> None:
+        if section is None:
+            return
+        try:
+            state = State[section]
+        except KeyError:
+            return
+        item = self.items.get(state)
+        if item is None or item.isHidden():
+            return
+        parent = item.parent()
+        if parent is not None:
+            if parent.isHidden():
+                return
+            parent.setExpanded(True)
+        self.ui.settings_tree.setCurrentItem(item)
+        self.show_widget(item)
+
     def field_btn(self) -> None:
         icon_visibility = self.get_qicon("visibility_off.svg")
         icon_check = self.get_qicon("done.svg")
@@ -258,7 +293,7 @@ class SettingsTab(QtUtilsMixIn, QWidget):
             (self.ui.repeat_password, self.action_repeat_password_show),
         ]:
             action.triggered.connect(
-                lambda f=field, a=action: self._set_password_visibility(
+                lambda _checked=False, f=field, a=action: self._set_password_visibility(
                     f, a, f.echoMode() == QLineEdit.EchoMode.Password
                 )
             )
@@ -342,7 +377,7 @@ class SettingsTab(QtUtilsMixIn, QWidget):
         self.ui.btn_save.hide()
 
         state = item.data(1, 0)
-        tmpl = SETTINGS[state]
+        tmpl = self.settings[state]
         name = tmpl.get("name")
         desc = tmpl.get("desc")
 
@@ -351,8 +386,8 @@ class SettingsTab(QtUtilsMixIn, QWidget):
 
         if state == State.Device:
             assert self.data
-            label = self.data.display_label or "not set"
-            self.update_status_form([("Label", label)], wrap=False)
+            label = self.data.display_label or tr("not set")
+            self.update_status_form([(tr("Label"), label)], wrap=False)
         elif state == State.Fido:
             self.trigger_fido_status.emit(self.data)
         elif state == State.Passwords:
@@ -360,7 +395,7 @@ class SettingsTab(QtUtilsMixIn, QWidget):
 
     def view_edit_pin(self, item: QTreeWidgetItem) -> None:
         state = item.data(1, 0)
-        tmpl = SETTINGS[state]
+        tmpl = self.settings[state]
 
         self.show_current_password(False)
 
@@ -384,17 +419,17 @@ class SettingsTab(QtUtilsMixIn, QWidget):
         self.ui.btn_save.show()
 
         self.ui.btn_save.setEnabled(False)
-        self.ui.btn_save.setToolTip("Cannot save")
+        self.ui.btn_save.setToolTip(tr("Cannot save"))
 
-        name = SETTINGS[SETTINGS[state]["parent"]]["name"]
+        name = self.settings[self.settings[state]["parent"]]["name"]
         name += " | " + tmpl["name"]
         self.ui.headline_label.setText(name)
 
     def view_reset(self, item: QTreeWidgetItem) -> None:
         state = item.data(1, 0)
-        tmpl = SETTINGS[state]
+        tmpl = self.settings[state]
 
-        name = SETTINGS[SETTINGS[state]["parent"]]["name"]
+        name = self.settings[self.settings[state]["parent"]]["name"]
         name += " | " + tmpl["name"]
         desc = tmpl.get("desc")
 
@@ -410,7 +445,7 @@ class SettingsTab(QtUtilsMixIn, QWidget):
         self.ui.btn_save.hide()
 
         self.ui.warning_label.setText(
-            "**Reset for FIDO2 is only possible within 10 secs after plugging in the device.**"
+            tr("**Reset for FIDO2 is only possible within 10 secs after plugging in the device.**")
         )
 
         if state == State.FidoReset:
@@ -426,7 +461,7 @@ class SettingsTab(QtUtilsMixIn, QWidget):
     def view_edit_label(self, item: QTreeWidgetItem) -> None:
         assert self.data
         state = item.data(1, 0)
-        tmpl = SETTINGS[state]
+        tmpl = self.settings[state]
 
         self.ui.settings_frame.show()
         self.ui.label_form.show()
@@ -441,7 +476,7 @@ class SettingsTab(QtUtilsMixIn, QWidget):
         self.ui.btn_reset.hide()
         self.ui.btn_save.show()
 
-        name = SETTINGS[tmpl["parent"]]["name"] + " | " + tmpl["name"]
+        name = self.settings[tmpl["parent"]]["name"] + " | " + tmpl["name"]
         self.ui.headline_label.setText(name)
 
         self.ui.device_label_edit.setText(self.data.display_label)
@@ -471,7 +506,7 @@ class SettingsTab(QtUtilsMixIn, QWidget):
         if state == State.FidoPin:
             self.trigger_fido_change_pw.emit(self.data, old_pin, new_pin)
             self.field_clear()
-            self.common_ui.info.info.emit("done - please use new pin to verify key")
+            self.common_ui.info.info.emit(tr("done - please use new pin to verify key"))
         elif state == State.PasswordsPin:
             self.trigger_passwords_change_pw.emit(self.data, old_pin, new_pin)
             self.field_clear()
@@ -540,10 +575,10 @@ class SettingsTab(QtUtilsMixIn, QWidget):
 
         if show:
             self.ui.current_password.setEnabled(True)
-            self.ui.current_password.setPlaceholderText("<insert old PIN>")
+            self.ui.current_password.setPlaceholderText(tr("<insert old PIN>"))
         else:
             self.ui.current_password.setEnabled(False)
-            self.ui.current_password.setPlaceholderText("<No PIN Set>")
+            self.ui.current_password.setPlaceholderText(tr("<No PIN Set>"))
 
     @Slot(Info, int)
     def handle_status_fido(self, fido_state: Info, pin_retries: int) -> None:
@@ -556,10 +591,10 @@ class SettingsTab(QtUtilsMixIn, QWidget):
         if state in [State.Fido, State.FidoReset]:
             self.update_status_form(
                 [
-                    ("PIN set", "yes" if has_pin else "no"),
-                    ("PIN retries", str(pin_retries) if has_pin else "n/a"),
-                    ("Versions", ", ".join(fido_state.versions)),
-                    ("Extensions", ", ".join(fido_state.extensions)),
+                    (tr("PIN set"), tr("yes") if has_pin else tr("no")),
+                    (tr("PIN retries"), str(pin_retries) if has_pin else "n/a"),
+                    (tr("Versions"), ", ".join(fido_state.versions)),
+                    (tr("Extensions"), ", ".join(fido_state.extensions)),
                 ]
             )
         elif state == State.FidoPin:
@@ -574,12 +609,12 @@ class SettingsTab(QtUtilsMixIn, QWidget):
         state = self.active_item.data(1, 0)
         if state in [State.Passwords, State.PasswordsReset]:
             data = [
-                ("PIN set", "yes" if pin_set else "no"),
-                ("PIN retries", str(status.pin_attempt_counter)),
-                ("Version", status.version_str()),
+                (tr("PIN set"), tr("yes") if pin_set else tr("no")),
+                (tr("PIN retries"), str(status.pin_attempt_counter)),
+                (tr("Version"), status.version_str()),
             ]
             if status.serial_number is not None:
-                data += [("Serial", str(status.serial_number.hex()).upper())]
+                data += [(tr("Serial"), str(status.serial_number.hex()).upper())]
 
             self.update_status_form(data)
             self.show_current_password(pin_set)
@@ -602,7 +637,7 @@ class SettingsTab(QtUtilsMixIn, QWidget):
     def handle_label_set(self, data: DeviceData, label: str) -> None:
         data.label = label
         self.device_label_changed.emit(data)
-        self.common_ui.info.info.emit("Label saved" if label else "Label removed")
+        self.common_ui.info.info.emit(tr("Label saved") if label else tr("Label removed"))
 
         if data == self.data and self.is_active(State.DeviceLabel):
             self.ui.device_label_edit.setText(data.display_label)
@@ -631,18 +666,20 @@ class SettingsTab(QtUtilsMixIn, QWidget):
             self.ui.warning_label.setText(error)
             self.ui.warning_label.show()
             self.ui.btn_save.setEnabled(False)
-            self.ui.btn_save.setToolTip("Label cannot be saved")
+            self.ui.btn_save.setToolTip(tr("Label cannot be saved"))
             return
 
         self.ui.warning_label.hide()
         changed = label != (self.data.label or "")
         self.ui.btn_save.setEnabled(changed)
-        self.ui.btn_save.setToolTip("Save label" if changed else "The label has not changed")
+        self.ui.btn_save.setToolTip(
+            tr("Save label") if changed else tr("The label has not changed")
+        )
 
     def check_credential(self) -> None:
         self.common_ui.info.info.emit("")
 
-        tool_Tip = "Credential cannot be saved:"
+        tool_Tip = tr("Credential cannot be saved:")
         can_save = True
 
         new_password = self.ui.new_password.text()
@@ -663,35 +700,35 @@ class SettingsTab(QtUtilsMixIn, QWidget):
             if current_password_len <= 3:
                 can_save = False
             if current_password_len == 0:
-                tool_Tip = tool_Tip + "\n- Enter your Current Password"
+                tool_Tip = tool_Tip + tr("\n- Enter your Current Password")
             if current_password_len >= 1:
                 self.action_current_password_show.setVisible(True)
             if current_password_len >= 1 and current_password_len <= 3:
-                self.common_ui.info.info.emit("Current Password is too short")
-                tool_Tip = tool_Tip + "\n- Current Password is too short"
+                self.common_ui.info.info.emit(tr("Current Password is too short"))
+                tool_Tip = tool_Tip + tr("\n- Current Password is too short")
 
         if new_password_len <= 3:
             can_save = False
         if new_password_len == 0:
-            tool_Tip = tool_Tip + "\n- Enter your New Password"
+            tool_Tip = tool_Tip + tr("\n- Enter your New Password")
         if new_password_len == 0 and current_password_len >= 4:
-            self.common_ui.info.info.emit("Enter your New Password")
+            self.common_ui.info.info.emit(tr("Enter your New Password"))
         if new_password_len >= 1:
             self.action_new_password_show.setVisible(True)
         if new_password_len >= 1 and new_password_len <= 3:
             can_save = False
-            self.common_ui.info.info.emit("New Password is too short")
-            tool_Tip = tool_Tip + "\n- New Password is too short"
+            self.common_ui.info.info.emit(tr("New Password is too short"))
+            tool_Tip = tool_Tip + tr("\n- New Password is too short")
 
         if repeat_password_len == 0:
             can_save = False
-            tool_Tip = tool_Tip + "\n- Repeat your New Password"
+            tool_Tip = tool_Tip + tr("\n- Repeat your New Password")
         if repeat_password_len >= 1:
             self.action_repeat_password_show.setVisible(True)
         if repeat_password_len >= 1 and repeat_password != new_password:
             can_save = False
-            self.common_ui.info.info.emit("Repeat Password are not equal")
-            tool_Tip = tool_Tip + "\n- Repeat Password are not equal"
+            self.common_ui.info.info.emit(tr("Repeat Password are not equal"))
+            tool_Tip = tool_Tip + tr("\n- Repeat Password are not equal")
             self.show_repeat_password_check.setVisible(False)
             self.show_repeat_password_false.setVisible(True)
         if repeat_password_len >= 4 and new_password == repeat_password:
@@ -700,6 +737,6 @@ class SettingsTab(QtUtilsMixIn, QWidget):
 
         self.ui.btn_save.setEnabled(can_save)
         if can_save:
-            tool_Tip = "Credential Save"
+            tool_Tip = tr("Credential Save")
 
         self.ui.btn_save.setToolTip(tool_Tip)

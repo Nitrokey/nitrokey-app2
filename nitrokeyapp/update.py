@@ -12,6 +12,8 @@ from nitrokey.trussed.admin_app import InitStatus
 from nitrokey.trussed.updates import DeviceHandler, Updater, UpdateUi, Warning
 from PySide6.QtCore import QCoreApplication
 
+from nitrokeyapp.i18n import tr
+
 if TYPE_CHECKING:
     from nitrokeyapp.common_ui import CommonUi
 
@@ -64,16 +66,20 @@ class UpdateGUI(UpdateUi):
 
     def show_warning(self, warning: Warning) -> None:
         res = self.run_confirm_dialog(
-            "DANGER - You can ignore this warning by pressing ok", warning.message
+            tr("DANGER - You can ignore this warning by pressing ok"), warning.message
         )
         if not res:
             logger.info("Cancel clicked (during warning)")
-            raise self.abort("Warning dialog canceled")
+            raise self.abort(tr("Warning dialog canceled"))
 
         logger.info("OK clicked (warning dialog)")
 
     def abort_downgrade(self, current: Version, image: Version) -> Exception:
-        return self.abort(f"firmware {image} is older than the firmware on the device ({current})")
+        return self.abort(
+            tr("firmware {image} is older than the firmware on the device ({current})").format(
+                image=image, current=current
+            )
+        )
 
     def run_confirm_dialog(self, title: str, desc: str) -> bool:
         self.common_ui.prompt.confirm.emit(title, desc)
@@ -87,53 +93,58 @@ class UpdateGUI(UpdateUi):
 
     def confirm_download(self, current: Version | None, new: Version) -> None:
         res = self.run_confirm_dialog(
-            f"{self.model} Firmware Update", f"Do you want to download the firmware version {new}?"
+            tr("{model} Firmware Update").format(model=self.model),
+            tr("Do you want to download the firmware version {new}?").format(new=new)
         )
         if not res:
             logger.info("Cancel clicked (confirm download)")
-            raise self.abort("Abort: canceled by user (confirm download)")
+            raise self.abort(tr("Abort: canceled by user (confirm download)"))
 
         logger.info("OK clicked (confirm download)")
 
     def confirm_update(self, current: Version | None, new: Version) -> None:
         if self.is_qubesos:
             res = self.run_confirm_dialog(
-                f"{self.model} Firmware Update",
-                f"Please do not remove the {self.model} or insert any other "
-                + f"{self.model} devices during the update. Doing so may "
-                + f"damage the {self.model}.\n\n"
-                + "QubesOS is detected!\n\n"
-                + f"After the touch prompt, the {self.model} will be loaded into the bootloader. The Nitrokey must then be reattach to the current Qube.\n\n"
-                + "Do you want to perform the firmware update now?",
+                tr("{model} Firmware Update").format(model=self.model),
+                tr(
+                    "Please do not remove the {model} or insert any other {model} devices "
+                    "during the update. Doing so may damage the {model}.\n\nQubesOS is "
+                    "detected!\n\nAfter the touch prompt, the {model} will be loaded into the "
+                    "bootloader. The Nitrokey must then be reattach to the current Qube.\n\nDo "
+                    "you want to perform the firmware update now?"
+                ).format(model=self.model),
             )
 
         else:
             res = self.run_confirm_dialog(
-                f"{self.model} Firmware Update",
-                f"Please do not remove the {self.model} or insert any other "
-                + f"{self.model} devices during the update. Doing so may "
-                + f"damage the {self.model}. Do you want to perform the "
-                + "firmware update now?",
+                tr("{model} Firmware Update").format(model=self.model),
+                tr(
+                    "Please do not remove the {model} or insert any other {model} devices "
+                    "during the update. Doing so may damage the {model}. Do you want to "
+                    "perform the firmware update now?"
+                ).format(model=self.model),
             )
         if not res:
             logger.info("Cancel clicked (confirm update)")
-            raise self.abort("canceled by user (confirm update)")
+            raise self.abort(tr("canceled by user (confirm update)"))
 
         logger.info("OK clicked (confirm update)")
         self.common_ui.touch.start.emit()
 
     def pre_bootloader_hint(self) -> None:
-        self.common_ui.info.info.emit("Device is in bootloader mode")
+        self.common_ui.info.info.emit(tr("Device is in bootloader mode"))
 
     def confirm_update_same_version(self, version: Version) -> None:
         res = self.run_confirm_dialog(
-            f"{self.model} Firmware Update",
-            "The version of the firmware image is the same as on the device. "
-            + "Do you want to continue anyway?",
+            tr("{model} Firmware Update").format(model=self.model),
+            tr(
+                "The version of the firmware image is the same as on the device. Do you "
+                "want to continue anyway?"
+            ),
         )
         if not res:
             logger.info("Cancel clicked (confirm same version)")
-            raise self.abort("canceled by user (confirm same version)")
+            raise self.abort(tr("canceled by user (confirm same version)"))
 
         logger.info("OK clicked (confirm same version)")
 
@@ -141,23 +152,31 @@ class UpdateGUI(UpdateUi):
         if len(txt) == 0:
             return
 
-        res = self.run_confirm_dialog("Confirm extra information", " ".join(txt))
+        res = self.run_confirm_dialog(tr("Confirm extra information"), " ".join(txt))
         if not res:
             logger.info("Cancel clicked (confirm extra info)")
-            raise self.abort("canceled by user (confirm extra info)")
+            raise self.abort(tr("canceled by user (confirm extra info)"))
 
         logger.info("OK clicked (confirm same version)")
 
     def abort_pynitrokey_version(self, current: Version, required: Version) -> Exception:
-        raise self.abort(f"pynitrokey {required} too old, need: {current}")
+        raise self.abort(
+            tr("pynitrokey {required} too old, need: {current}").format(
+                required=required, current=current
+            )
+        )
 
     def confirm_pynitrokey_version(self, current: Version, required: Version) -> None:
         # TODO: implement
-        raise self.abort(f"pynitrokey {required} too old, need: {current}")
+        raise self.abort(
+            tr("pynitrokey {required} too old, need: {current}").format(
+                required=required, current=current
+            )
+        )
 
     def request_repeated_update(self) -> Exception:
         logger.info("Bootloader mode enabled. Repeat to update")
-        return self.abort("bootloader enabled")
+        return self.abort(tr("bootloader enabled"))
 
     def request_bootloader_confirmation(self) -> None:
         logger.info("requesting bootloader confirmation")
@@ -166,17 +185,17 @@ class UpdateGUI(UpdateUi):
     @contextmanager
     def update_progress_bar(self) -> Iterator[Callable[[int, int], None]]:
         self.common_ui.touch.stop.emit()
-        self.common_ui.progress.start.emit("Update")
+        self.common_ui.progress.start.emit(tr("Update"))
         yield self.common_ui.progress.progress.emit
 
     @contextmanager
     def download_progress_bar(self, desc: str) -> Iterator[Callable[[int, int], None]]:
-        self.common_ui.progress.start.emit("Download")
+        self.common_ui.progress.start.emit(tr("Download"))
         yield self.common_ui.progress.progress.emit
 
     @contextmanager
     def finalization_progress_bar(self) -> Iterator[Callable[[int, int], None]]:
-        self.common_ui.progress.start.emit("Finalization")
+        self.common_ui.progress.start.emit(tr("Finalization"))
         yield self.common_ui.progress.progress.emit
 
 
@@ -256,8 +275,10 @@ class UpdateContext(DeviceHandler):
                 return UpdateResult(
                     model=self.model,
                     status=UpdateStatus.ERROR,
-                    message="External filesystem needs to be reformatted."
-                    " Please contact support@nitrokey.com for more information on how to solve this issue.",
+                    message=tr(
+                        "External filesystem needs to be reformatted. Please contact "
+                        "support@nitrokey.com for more information on how to solve this issue."
+                    ),
                 )
 
         return UpdateResult(model=self.model, status=UpdateStatus.SUCCESS)

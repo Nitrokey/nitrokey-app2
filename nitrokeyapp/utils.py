@@ -7,6 +7,8 @@ from typing import TYPE_CHECKING, Optional
 
 from nitrokey.trussed import Transport, recommended_transport
 
+from nitrokeyapp.i18n import tr
+
 if TYPE_CHECKING:
     from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QWidget
@@ -82,5 +84,10 @@ def check_ccid_config(parent: Optional["QWidget"] = None) -> None:
             from PySide6.QtWidgets import QMessageBox
 
             QMessageBox.warning(
-                parent, "Missing Dependency", f"{message}.\nPlease install it to use CCID mode."
+                parent,
+                tr("Missing Dependency"),
+                tr(
+                    "NITROKEY_FORCE_CCID is set but pyscard is not installed.\n"
+                    "Please install it to use CCID mode."
+                ),
             )

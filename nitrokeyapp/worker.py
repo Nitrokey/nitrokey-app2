@@ -34,14 +34,14 @@ class Job(QObject):
     @Slot(str)
     def trigger_error(self, msg: str) -> None:
         logger.error(f"{self.__class__.__name__} failed: {msg}")
-        self.common_ui.info.error.emit(f"{self.__class__.__name__}: {msg}")
+        self.common_ui.info.error.emit(msg)
         self.failed.emit()
         self.finished.emit()
 
     @Slot(Exception)
     def trigger_exception(self, exc: Exception) -> None:
         logger.error(f"{self.__class__.__name__} raised: {exc}", exc_info=exc)
-        self.common_ui.info.error.emit(f"{self.__class__.__name__}: {exc}")
+        self.common_ui.info.error.emit(str(exc) or type(exc).__name__)
         self.failed.emit()
         self.finished.emit()
 

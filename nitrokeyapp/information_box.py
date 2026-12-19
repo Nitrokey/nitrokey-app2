@@ -1,6 +1,9 @@
+from html import escape
+
 from PySide6 import QtCore, QtWidgets
 from PySide6.QtCore import QObject, Qt, Signal, Slot
 
+from nitrokeyapp.i18n import tr
 from nitrokeyapp.qt_utils_mix_in import QtUtilsMixIn
 from nitrokeyapp.utils import resolved_color_scheme
 
@@ -40,7 +43,9 @@ class InfoBox(QObject):
 
         self.status = status
         self.status.setText("")
-        self.status.hide()
+        # Keep the empty label in the layout so the device name stays at the right.
+        self.status.setTextFormat(Qt.TextFormat.PlainText)
+        self.status.setWordWrap(True)
         self.device = device
         self.device.setTextFormat(QtCore.Qt.TextFormat.PlainText)
 
@@ -79,6 +84,7 @@ class InfoBox(QObject):
 
     def show_status(self, text: str, timeout: int, icon: str, is_error: bool) -> None:
         self.status.setText(text)
+        self.status.setToolTip(f"<qt>{escape(text)}</qt>" if text else "")
         self.icon_name = icon
         self.is_error = is_error
         self.apply_theme()
@@ -110,18 +116,18 @@ class InfoBox(QObject):
     @Slot()
     def hide_status(self) -> None:
         self.status.setText("")
+        self.status.setToolTip("")
         self.status.setStyleSheet("")
         self.is_error = False
         self.icon.hide()
 
     @Slot()
     def set_touch_status(self) -> None:
-        self.set_status("Press your Nitrokey to confirm...", 15000, "touch.svg")
+        self.set_status(tr("Press your Nitrokey to confirm..."), 15000, "touch.svg")
 
     @Slot()
     def hide_touch(self) -> None:
-        # TODO: no good
-        if "Press" in self.status.text():
+        if self.icon_name == "touch.svg" and self.status.text():
             self.hide_status()
 
     def set_device(self, text: str) -> None:
@@ -144,8 +150,8 @@ class InfoBox(QObject):
     def set_pin_icon(self, pin_cached: bool = True) -> None:
         if pin_cached:
             self.pin_icon.setIcon(QtUtilsMixIn.get_qicon("dialpad.svg"))
-            self.pin_icon.setToolTip("Passwords PIN is cached - click to clear")
+            self.pin_icon.setToolTip(tr("Passwords PIN is cached - click to clear"))
         else:
             self.pin_icon.setIcon(QtUtilsMixIn.get_qicon("dialpad_off.svg"))
-            self.pin_icon.setToolTip("Passwords PIN locked")
+            self.pin_icon.setToolTip(tr("Passwords PIN locked"))
         self.pin_icon.show()
