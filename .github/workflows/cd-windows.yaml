@@ -40,9 +40,13 @@ jobs:
         run: poetry install
       - name: Create virtual environment
         run: poetry install --extras pcsc 
+      - name: Compile translations
+        run: poetry run python ci-scripts/update-translations.py release
       - name: Build onedir
         run: |
           poetry run pyinstaller ci-scripts/windows/pyinstaller/nitrokey-app-onedir.spec
+      - name: Verify packaged translations
+        run: poetry run python ci-scripts/check-package-translations.py dist/nitrokey-app2
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
         with:

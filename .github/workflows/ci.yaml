@@ -84,6 +84,40 @@ jobs:
         run: make init
       - name: Check code static typing
         run: make check-typing
+  test-localization:
+    name: Test localization (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install Linux Qt and device library dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libglib2.0-dev libxkbcommon0 libusb-1.0-0
+      - name: Install poetry
+        run: pip install "${{ env.POETRY_SPEC }}"
+      - name: Create virtual environment
+        run: poetry sync --without=deploy
+      - name: Check Qt sources, placeholders and plural forms
+        run: poetry run python ci-scripts/update-translations.py check
+      - name: Compile translations
+        run: poetry run python ci-scripts/update-translations.py release
+      - name: Run device-free tests
+        run: poetry run python -m unittest discover -s tests -v
+      - name: Build Python distribution
+        run: poetry build
+      - name: Check that the distribution contains all languages
+        run: poetry run python ci-scripts/check-package-translations.py
   lint-flatpak-metadata:
     name: Check flatpak metadata
     runs-on: ubuntu-latest

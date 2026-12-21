@@ -30,6 +30,7 @@ class UiLoader(QUiLoader):
         """
 
         QUiLoader.__init__(self, baseinstance)
+        self.setTranslationEnabled(True)
         self.baseinstance = baseinstance
         self.customWidgets = customWidgets or {}
 

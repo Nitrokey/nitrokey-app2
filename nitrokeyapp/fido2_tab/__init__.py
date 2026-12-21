@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 
 from nitrokeyapp.common_ui import CommonUi
 from nitrokeyapp.device_data import DeviceData
+from nitrokeyapp.i18n import translate
 from nitrokeyapp.qt_utils_mix_in import QtUtilsMixIn
 from nitrokeyapp.worker import Worker
 
@@ -89,12 +90,12 @@ class Fido2Tab(QtUtilsMixIn, QWidget):
         self.ui.is_touch_protected.hide()
 
         # repurpose the username/password/comment fields for FIDO2 details (read-only)
-        self.ui.username_label.setText("Display Name:")
+        self.ui.username_label.setText(translate("Passkeys", "Display Name:"))
         self.ui.username.setReadOnly(True)
-        self.ui.password_label.setText("Username:")
+        self.ui.password_label.setText(translate("Passkeys", "Username:"))
         self.ui.password.setReadOnly(True)
         self.ui.password.setEchoMode(QLineEdit.EchoMode.Normal)
-        self.ui.comment_label.setText("Credential ID:")
+        self.ui.comment_label.setText(translate("Passkeys", "Credential ID:"))
         self.ui.comment.setReadOnly(True)
 
         self.algorithm_value = QLabel(self.ui)
@@ -110,8 +111,8 @@ class Fido2Tab(QtUtilsMixIn, QWidget):
                         0, 0, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding
                     )
             form_layout.invalidate()
-            form_layout.addRow("Algorithm:", self.algorithm_value)
-            form_layout.addRow("Protection:", self.cred_protect_value)
+            form_layout.addRow(translate("Passkeys", "Algorithm:"), self.algorithm_value)
+            form_layout.addRow(translate("Passkeys", "Protection:"), self.cred_protect_value)
         else:
             logger.warning("fido2: formLayout not found, hiding algorithm/protection rows")
 
@@ -126,7 +127,7 @@ class Fido2Tab(QtUtilsMixIn, QWidget):
 
     @property
     def title(self) -> str:
-        return "Passkeys"
+        return translate("Passkeys", "Passkeys")
 
     @property
     def widget(self) -> QWidget:
@@ -240,8 +241,12 @@ class Fido2Tab(QtUtilsMixIn, QWidget):
         self.ui.username.setText(credential.user_display_name or "")
         self.ui.password.setText(credential.user_name or "")
         self.ui.comment.setText(credential.credential_id.hex())
-        self.algorithm_value.setText(credential.algorithm_label or "(unknown)")
-        self.cred_protect_value.setText(credential.cred_protect_label or "(not set)")
+        self.algorithm_value.setText(
+            credential.algorithm_label or translate("Passkeys", "(unknown)")
+        )
+        self.cred_protect_value.setText(
+            credential.cred_protect_label or translate("Passkeys", "(not set)")
+        )
 
         self.ui.btn_delete.show()
 
@@ -262,8 +267,10 @@ class Fido2Tab(QtUtilsMixIn, QWidget):
 
         confirm = QMessageBox.question(
             self,
-            "Delete Passkey",
-            f"Permanently delete the passkey '{credential.display}' from this device?",
+            translate("Passkeys", "Delete Passkey"),
+            translate(
+                "Passkeys", "Permanently delete the passkey '{display}' from this device?"
+            ).format(display=credential.display),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )

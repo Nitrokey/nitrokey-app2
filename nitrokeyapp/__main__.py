@@ -11,8 +11,10 @@ from PySide6.QtGui import QFont
 
 from nitrokeyapp import __version__
 from nitrokeyapp.gui import GUI
+from nitrokeyapp.i18n import install_translations, translate
 from nitrokeyapp.logger import init_logging, log_environment
 from nitrokeyapp.qt_utils_mix_in import QtUtilsMixIn
+from nitrokeyapp.restart import RestartView, relaunch, take_restart_view
 from nitrokeyapp.utils import forced_color_scheme, resolved_color_scheme
 
 CONTEXT_SETTINGS = {"help_option_names": ["-h", "--help"], "ignore_unknown_options": True}
@@ -207,6 +209,7 @@ QComboBox {
 }
 QComboBox:focus          { border: 1px solid #6e7781; outline: none; }
 QComboBox::drop-down     { border: none; width: 24px; }
+QComboBox::down-arrow    { image: url(icons:light_mode/down_arrow.svg); width: 14px; height: 14px; }
 QComboBox QAbstractItemView {
     background-color: #ffffff;
     border: 1px solid #d0d7de;
@@ -615,6 +618,7 @@ QComboBox {
 }
 QComboBox:focus          { border: 1px solid #768390; outline: none; }
 QComboBox::drop-down     { border: none; width: 24px; }
+QComboBox::down-arrow    { image: url(icons:dark_mode/down_arrow_colored.svg); width: 14px; height: 14px; }
 QComboBox QAbstractItemView {
     background-color: #161b22;
     border: 1px solid #30363d;
@@ -865,6 +869,7 @@ class PaletteWatcher(QObject):
 def run_gui(argv: list[str]) -> None:
     app = QtWidgets.QApplication(argv)
     app.setDesktopFileName("com.nitrokey.nitrokey-app2")
+    _translators = install_translations(app)
     app.setWindowIcon(QtUtilsMixIn.get_qicon("red_nitrokey-app-icon.svg"))
     app.setFont(QFont("Segoe UI", 11))
 
@@ -898,10 +903,12 @@ def run_gui(argv: list[str]) -> None:
     palette_watcher = PaletteWatcher(apply_theme)
     app.installEventFilter(palette_watcher)
 
+    restart_requests: list[RestartView] = []
     with init_logging() as log_file:
         log_environment()
 
-        window = GUI(app, log_file)
+        window = GUI(app, log_file, take_restart_view())
+        window.restart_requested.connect(restart_requests.append)
         gui.append(window)
 
         def refresh_theme() -> None:
@@ -914,6 +921,16 @@ def run_gui(argv: list[str]) -> None:
         QTimer.singleShot(0, refresh_theme)
         with exception_handler(window.trigger_handle_exception.emit):
             app.exec()
+
+    # Only relaunch after the accepted close and after logging has been cleaned
+    # up. A normal window close (or a refused restart) does not relaunch.
+    if restart_requests:
+        try:
+            relaunch(restart_requests[-1])
+        except OSError as exc:
+            QtWidgets.QMessageBox.critical(
+                None, translate("MainWindowActions", "Restart App"), str(exc)
+            )
 
 
 @click.command(context_settings=CONTEXT_SETTINGS)

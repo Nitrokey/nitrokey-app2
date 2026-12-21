@@ -6,3 +6,6 @@ nitrokeyapp/ui/*.py
 build/
 dist/
 variables.mk
+
+# Built from the editable Qt Linguist catalogs.
+nitrokeyapp/ui/i18n/*.qm

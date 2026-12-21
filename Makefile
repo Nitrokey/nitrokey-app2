@@ -1,4 +1,4 @@
-.PHONY: clean 
+.PHONY: clean translations-update translations-release translations-check test
 
 -include variables.mk
 
@@ -12,6 +12,7 @@ ALL: init build
 
 # setup environment
 init: update-venv
+	poetry run python ci-scripts/update-translations.py release
 
 update-venv:
 	poetry sync --without=deploy
@@ -25,16 +26,33 @@ semi-clean:
 clean: semi-clean
 	poetry env remove --all
 	rm -rf .mypy_cache
+	rm -f $(PACKAGE_NAME)/ui/i18n/*.qm
+
+# translations
+translations-update:
+	poetry run python ci-scripts/update-translations.py update
+
+translations-release:
+	poetry run python ci-scripts/update-translations.py release
+
+translations-check:
+	poetry run python ci-scripts/update-translations.py check
+
+test: translations-check translations-release
+	QT_QPA_PLATFORM=offscreen poetry run python -m unittest discover -s tests -v
 
 # build
-build:
-	poetry build
+build: translations-release
+	poetry build --clean
+	poetry run python ci-scripts/check-package-translations.py
 
-build-pyinstaller-onefile:
+build-pyinstaller-onefile: translations-release
 	poetry run pyinstaller ci-scripts/linux/pyinstaller/nitrokey-app-onefile.spec
+	poetry run python ci-scripts/check-package-translations.py dist/nitrokey-app2
 
-build-pyinstaller-onedir:
+build-pyinstaller-onedir: translations-release
 	poetry run pyinstaller ci-scripts/linux/pyinstaller/nitrokey-app-onedir.spec
+	poetry run python ci-scripts/check-package-translations.py dist/nitrokey-app2
 
 # code checks
 check-format:
@@ -46,7 +64,7 @@ check-style:
 check-typing:
 	poetry run mypy $(PACKAGE_NAME)/
 
-check: check-format check-style check-typing
+check: check-format check-style check-typing translations-check
 
 fix:
 	$(RUFF) format $(PACKAGE_NAME)/

@@ -41,10 +41,14 @@ jobs:
         run: |
           poetry env use python${{ env.PYTHON_VERSION }}
           poetry install
+      - name: Compile translations
+        run: poetry run python ci-scripts/update-translations.py release
       - name: Build onedir
         run: |
           source $(poetry env info --path)/bin/activate
           pyinstaller ci-scripts/macos/pyinstaller/nitrokey-app-onedir_arm64.spec
+      - name: Verify packaged translations
+        run: poetry run python ci-scripts/check-package-translations.py dist/nitrokey-app2.app
       - name: Set application metadata
         run: |
           plutil \
@@ -59,14 +63,8 @@ jobs:
             -replace CFBundleName \
             -string "Nitrokey-App 2" \
             dist/nitrokey-app2.app/Contents/Info.plist
-          plutil \
-            -insert CFBundleLocalizations \
-            -array \
-            dist/nitrokey-app2.app/Contents/Info.plist
-          plutil \
-            -insert CFBundleLocalizations \
-            -string "en" \
-            -append dist/nitrokey-app2.app/Contents/Info.plist
+          LOCALES=$(poetry run python -c 'import json; from pathlib import Path; print(json.dumps(["en"] + sorted(p.stem.removeprefix("nitrokey_") for p in Path("nitrokeyapp/ui/i18n").glob("nitrokey_*.qm"))))')
+          plutil -insert CFBundleLocalizations -json "$LOCALES" dist/nitrokey-app2.app/Contents/Info.plist
       - name: Create application archive
         run: tar -c -C dist -f nitrokey-app2-onedir-app.tar nitrokey-app2.app
       - name: Upload artifacts

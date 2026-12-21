@@ -1,1 +1,3 @@
 poetry.lock linguist-generated=false
+
+nitrokeyapp/ui/i18n/*.ts text eol=lf

@@ -1,6 +1,7 @@
 [build-system]
 requires = ["poetry-core>=2,<3"]
-build-backend = "poetry.core.masonry.api"
+build-backend = "qt_build"
+backend-path = ["ci-scripts"]
 
 [project]
 name = "nitrokeyapp"
@@ -48,6 +49,11 @@ deploy = [
 ]
 
 [tool.poetry]
+include = [
+  { path = "nitrokeyapp/ui/i18n/*.qm", format = ["sdist", "wheel"] },
+  { path = "ci-scripts/qt_build.py", format = ["sdist"] },
+  { path = "ci-scripts/update-translations.py", format = ["sdist"] },
+]
 classifiers = [
   "Intended Audience :: Developers",
   "Intended Audience :: End Users/Desktop",
