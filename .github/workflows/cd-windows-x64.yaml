@@ -1,0 +1,180 @@
+name: Continuous delivery - Windows (x64)
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  release:
+    types: [prereleased, released]
+  workflow_dispatch:
+
+env:
+  POETRY_SPEC: poetry >=2,<3
+
+jobs:
+  check-version-tag:
+    name: Check version tag
+    runs-on: windows-latest
+    if: github.event_name == 'release'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+      - name: Install dependencies
+        run: pip install toml-cli
+      - name: Check version tag
+        run: |
+          $PYPROJECT_VERSION="v$(toml get --toml-path pyproject.toml project.version)"
+          $TAG_VERSION="${{ github.event.release.tag_name }}"
+          if ($PYPROJECT_VERSION -eq $TAG_VERSION) {exit 0} else {exit 1}
+  build-onedir:
+    name: Build onedir
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Install required packages
+        run: choco install poetry --source python
+      - name: Create virtual environment
+        run: poetry install --extras pcsc 
+      - name: Build onedir
+        run: |
+          poetry run pyinstaller ci-scripts/windows/pyinstaller/nitrokey-app-onedir.spec
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: nitrokey-app2-onedir-unsigned
+          path: dist/nitrokey-app2
+  sign-onedir:
+    name: Sign onedir
+    runs-on:
+      group: "Windows Software Signing"
+      labels: ["self-hosted", "Linux", "ARM64"]
+    needs: [build-onedir, check-version-tag]
+    if: github.event_name == 'release'
+    steps:
+      - name: Download artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: nitrokey-app2-onedir-unsigned
+          path: dist/nitrokey-app2
+      - name: Sign the artifact
+        run: |
+          mv dist/nitrokey-app2/nitrokey-app2.exe nitrokey-app2_unsigned.exe
+          osslsigncode \
+            sign \
+            -provider /usr/lib/aarch64-linux-gnu/engines-3/pkcs11.so \
+            -pkcs11module /usr/lib/aarch64-linux-gnu/opensc-pkcs11.so \
+            -pkcs11cert "${{ secrets.PKCS11_CERT_URI_WINDOWS }}" \
+            -key "${{ secrets.PKCS11_KEY_URI_WINDOWS }}" \
+            -h sha256 \
+            -ts "http://ts.ssl.com" \
+            -in nitrokey-app2_unsigned.exe \
+            -out nitrokey-app2_signed.exe
+          mv nitrokey-app2_signed.exe dist/nitrokey-app2/nitrokey-app2.exe
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: nitrokey-app2-onedir-signed
+          path: dist/nitrokey-app2
+  build-msi-installer:
+    name: Build MSI installer
+    runs-on: windows-latest
+    needs: sign-onedir
+    if: github.event_name == 'release'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Download artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: nitrokey-app2-onedir-signed
+          path: dist/nitrokey-app2
+      - name: Create sources file
+        run: |
+          $Env:Path += ";" + "$Env:WIX" + "bin"
+          heat `
+            dir .\dist\nitrokey-app2\ `
+            -dr INSTALLFOLDER `
+            -ag `
+            -cg ApplicationFilesDynamic `
+            -ke `
+            -srd -sfrag -suid -sreg `
+            -nologo `
+            -pog:Binaries `
+            -pog:Documents `
+            -pog:Satellites `
+            -pog:Sources `
+            -pog:Content `
+            -o Sources.wxs
+      - name: Build object files
+        run: |
+          $Env:Path += ";" + "$Env:WIX" + "bin"
+          candle -arch x64 .\ci-scripts\windows\wix\Product.wxs -o Product.wixobj
+          candle -arch x64 .\Sources.wxs -o .\Sources.wixobj
+      - name: Build installer package
+        run: |
+          $Env:Path += ";" + "$Env:WIX" + "bin"
+          light `
+            -b .\dist\nitrokey-app2\ `
+            -sice:ICE80 `
+            .\Product.wixobj `
+            .\Sources.wixobj `
+            -o nitrokey-app2.msi
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: nitrokey-app2-installer-unsigned
+          path: nitrokey-app2.msi
+  sign-msi-installer:
+    name: Sign MSI installer
+    runs-on:
+      group: "Windows Software Signing"
+      labels: ["self-hosted", "Linux", "ARM64"]
+    needs: build-msi-installer
+    if: github.event_name == 'release'
+    steps:
+      - name: Download artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: nitrokey-app2-installer-unsigned
+      - name: Sign the artifact
+        run: |
+          mv nitrokey-app2.msi nitrokey-app2_unsigned.msi
+          osslsigncode \
+            sign \
+            -provider /usr/lib/aarch64-linux-gnu/engines-3/pkcs11.so \
+            -pkcs11module /usr/lib/aarch64-linux-gnu/opensc-pkcs11.so \
+            -pkcs11cert "${{ secrets.PKCS11_CERT_URI_WINDOWS }}" \
+            -key "${{ secrets.PKCS11_KEY_URI_WINDOWS }}" \
+            -h sha256 \
+            -ts "http://ts.ssl.com" \
+            -in nitrokey-app2_unsigned.msi \
+            -out nitrokey-app2.msi
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: nitrokey-app2-installer-signed
+          path: nitrokey-app2.msi
+  publish-msi-installer:
+    name: Publish MSI installer
+    runs-on: windows-latest
+    needs: sign-msi-installer
+    if: github.event_name == 'release'
+    permissions:
+      contents: write
+    steps:
+      - name: Download artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: nitrokey-app2-installer-signed
+      - name: Rename installer
+        run: |
+          mv `
+            nitrokey-app2.msi `
+            nitrokey-app2-${{ github.event.release.tag_name }}-x64-windows-installer.msi
+      - name: Publish release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: nitrokey-app2-${{ github.event.release.tag_name }}-x64-windows-installer.msi
