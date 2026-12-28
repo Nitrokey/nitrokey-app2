@@ -84,7 +84,7 @@ class VerifyAuthenticity(Job):
         try:
             authentic = self._verify(transport)
         except Exception as e:
-            self.trigger_error(f"Failed to verify device authenticity: {e}")
+            self.common_ui.info.error.emit(f"Failed to verify device authenticity: {e}")
             self.is_authentic.emit(False, None)
             return
 
@@ -105,22 +105,6 @@ class VerifyAuthenticity(Job):
                 return True
 
         client_data_collector = DefaultClientDataCollector(origin="https://example.com")
-        if transport == Transport.CTAPHID:
-            assert isinstance(self.data._device.connection, CtapHidConnection)
-            fido2_client: WebAuthnClient = Fido2Client(
-                device=self.data._device.connection.device,
-                client_data_collector=client_data_collector,
-                user_interaction=Interaction(),
-            )
-        else:
-            try:
-                from fido2.client.windows import WindowsClient
-
-                fido2_client = WindowsClient(client_data_collector)
-            except Exception as e:
-                logger.warning(f"Unexpected state. This button should not have been enabled. {e}")
-
-        firmware_version = self.data._device.admin.version()
         server = Fido2Server(
             PublicKeyCredentialRpEntity(id="example.com", name="Example RP"),
             attestation=AttestationConveyancePreference.DIRECT,
@@ -138,13 +122,33 @@ class VerifyAuthenticity(Job):
             authenticator_attachment=AuthenticatorAttachment.CROSS_PLATFORM,
         )
 
-        try:
-            make_credential_result = fido2_client.make_credential(create_options["publicKey"])
-        except Exception as e:
-            touch.stop.emit()
-            raise ValueError("Device busy or operation cancelled") from e
+        with self.data.open() as device:
+            firmware_version = device.admin.version()
+            if transport == Transport.CTAPHID:
+                assert isinstance(device.connection, CtapHidConnection)
+                fido2_client: WebAuthnClient = Fido2Client(
+                    device=device.connection.device,
+                    client_data_collector=client_data_collector,
+                    user_interaction=Interaction(),
+                )
+            else:
+                try:
+                    from fido2.client.windows import WindowsClient
 
-        touch.stop.emit()
+                    fido2_client = WindowsClient(client_data_collector)
+                except Exception as e:
+                    logger.warning(
+                        f"Unexpected state. This button should not have been enabled. {e}"
+                    )
+                    raise ValueError("Unexpected device state") from e
+
+            try:
+                make_credential_result = fido2_client.make_credential(create_options["publicKey"])
+            except Exception as e:
+                raise ValueError("Device busy or operation cancelled") from e
+            finally:
+                touch.stop.emit()
+
         try:
             server.register_complete(state, make_credential_result)
         except ValueError as e:
