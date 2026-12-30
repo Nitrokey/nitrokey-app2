@@ -3,6 +3,7 @@ import logging
 from dataclasses import dataclass
 from datetime import datetime
 
+from cryptography.exceptions import InvalidTag
 from nitrokey.nk3 import NK3
 from nitrokey.nk3.secrets_app import (
     CXFBackupCombined,
@@ -764,9 +765,16 @@ class RestoreCredentialJob(Job):
             pin = self.pin_cache.get(self.data) or ""
 
             import_content = CXFBackupCombined(payload=cred_bkp, passphrase=self.passphrase)
-            restore_result = secrets.import_cxf(
-                import_content, callback=self._progress_callback, password=pin
-            )
+            try:
+                restore_result = secrets.import_cxf(
+                    import_content, callback=self._progress_callback, password=pin
+                )
+            except InvalidTag:
+                logger.error(f"{self.__class__.__name__} failed: incorrect passphrase")
+                self.common_ui.info.error.emit(f"{self.__class__.__name__}: incorrect passphrase")
+                self.failed.emit()
+                self.credential_restore.emit()
+                return
 
             self.restore_progress.emit(
                 list(restore_result.successful_credentials),
